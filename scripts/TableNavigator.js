@@ -11,7 +11,7 @@ class TableNavigator {
   static enableNavigation(table) {
     const inputs = table.querySelectorAll("input:not([data-nav-enabled])");
 
-    inputs.forEach(input => {
+    inputs.forEach((input) => {
       input.addEventListener("keydown", this.handleKeyDown);
       input.setAttribute("tabindex", input.getAttribute("tabindex") || "0");
       input.setAttribute("data-nav-enabled", "true");
@@ -34,12 +34,14 @@ class TableNavigator {
     if (!currentCell || !currentRow) return;
 
     const columnIndex = Array.from(currentRow.cells).indexOf(currentCell);
-    const targetRow = event.key === "ArrowUp" 
-      ? currentRow.previousElementSibling 
-      : currentRow.nextElementSibling;
+    const targetRow =
+      event.key === "ArrowUp"
+        ? currentRow.previousElementSibling
+        : currentRow.nextElementSibling;
 
     // Skip header rows for up navigation
-    if (event.key === "ArrowUp" && targetRow?.tagName.toLowerCase() === "thead") return;
+    if (event.key === "ArrowUp" && targetRow?.tagName.toLowerCase() === "thead")
+      return;
     if (!targetRow) return;
 
     const targetCell = targetRow.cells[columnIndex];
@@ -48,7 +50,7 @@ class TableNavigator {
     if (targetInput) {
       event.preventDefault();
       targetInput.focus();
-      
+
       if (["text", "number"].includes(targetInput.type)) {
         targetInput.select();
       }
@@ -59,14 +61,17 @@ class TableNavigator {
    * Enables navigation for all tables in the document.
    */
   static enableAllTables() {
-    document.querySelectorAll("table:not(.kfbc-navigation-enabled)")
-      .forEach(table => this.enableNavigation(table));
+    document
+      .querySelectorAll("table:not(.kfbc-navigation-enabled)")
+      .forEach((table) => this.enableNavigation(table));
   }
 
   static enableDataTables() {
-    const selector = 'table[name="kfbc-chapters"]:not(.kfbc-navigation-enabled), table[name="kfbc-weeks"]:not(.kfbc-navigation-enabled)';
-    document.querySelectorAll(selector)
-      .forEach(table => this.enableNavigation(table));
+    const selector =
+      'table[name="kfbc-chapters"]:not(.kfbc-navigation-enabled), table[name="kfbc-weeks"]:not(.kfbc-navigation-enabled)';
+    document
+      .querySelectorAll(selector)
+      .forEach((table) => this.enableNavigation(table));
   }
 
   /**
@@ -82,101 +87,17 @@ class TableNavigator {
    * @param {HTMLTableRowElement} row - The newly created table row
    */
   static enableRowNavigation(row) {
-    row.querySelectorAll("input:not([data-nav-enabled])")
-      .forEach(input => {
-        input.addEventListener("keydown", this.handleKeyDown);
-        input.setAttribute("tabindex", input.getAttribute("tabindex") || "0");
-        input.setAttribute("data-nav-enabled", "true");
-      });
-  }
-
-  /**
-   * Enables keyboard navigation for form inputs outside of tables.
-   * @param {HTMLElement} container - Container element containing form inputs
-   */
-  static enableFormNavigation(container = document) {
-    const inputs = container.querySelectorAll("input:not(table input)");
-
-    inputs.forEach((input) => {
-      // Skip if already has form navigation enabled
-      if (input.hasAttribute("data-form-nav-enabled")) {
-        return;
-      }
-
-      input.addEventListener("keydown", TableNavigator.handleFormKeyDown);
-      input.setAttribute("data-form-nav-enabled", "true");
-
-      if (!input.hasAttribute("tabindex")) {
-        input.setAttribute("tabindex", "0");
-      }
+    row.querySelectorAll("input:not([data-nav-enabled])").forEach((input) => {
+      input.addEventListener("keydown", this.handleKeyDown);
+      input.setAttribute("tabindex", input.getAttribute("tabindex") || "0");
+      input.setAttribute("data-nav-enabled", "true");
     });
   }
 
   /**
-   * Handles keydown events for form navigation outside of tables.
-   * @param {KeyboardEvent} event - The keyboard event
-   */
-  static handleFormKeyDown(event) {
-    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") {
-      return; // Only handle up/down arrows
-    }
-
-    const currentInput = event.target;
-
-    // Don't interfere with table navigation
-    if (currentInput.closest("table")) {
-      return;
-    }
-
-    // Get all form inputs in the same container
-    const container = currentInput.closest("#kfbc-content") || document;
-    const allInputs = Array.from(
-      container.querySelectorAll("input:not(table input)")
-    ).filter((input) => {
-      // Only include visible inputs
-      const style = getComputedStyle(input);
-      return style.display !== "none" && style.visibility !== "hidden";
-    });
-
-    const currentIndex = allInputs.indexOf(currentInput);
-    if (currentIndex === -1) return;
-
-    let targetIndex;
-    if (event.key === "ArrowUp") {
-      targetIndex = currentIndex - 1;
-    } else if (event.key === "ArrowDown") {
-      targetIndex = currentIndex + 1;
-    }
-
-    // Wrap around if at boundaries
-    if (targetIndex < 0) {
-      targetIndex = allInputs.length - 1;
-    } else if (targetIndex >= allInputs.length) {
-      targetIndex = 0;
-    }
-
-    const targetInput = allInputs[targetIndex];
-    if (targetInput) {
-      event.preventDefault();
-      targetInput.focus();
-
-      // Select all text in the target input for easy editing
-      if (
-        targetInput.type === "text" ||
-        targetInput.type === "number" ||
-        targetInput.type === "url" ||
-        targetInput.type === "email"
-      ) {
-        targetInput.select();
-      }
-    }
-  }
-
-  /**
-   * Enables navigation for all form inputs and tables.
+   * Enables navigation for all tables.
    */
   static enableAllNavigation() {
     TableNavigator.enableDataTables();
-    TableNavigator.enableFormNavigation();
   }
 }

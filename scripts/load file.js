@@ -28,92 +28,184 @@ dropZone.addEventListener("dragover", (e) => {
 
 // Get the file data on drop.
 dropZone.addEventListener("drop", (e) => {
-  ErrorMessage.clear();
+  try {
+    ErrorMessage.clear();
 
-  e.stopPropagation();
-  e.preventDefault();
+    e.stopPropagation();
+    e.preventDefault();
 
-  if (e.dataTransfer.files.length !== 1) {
-    ErrorMessage.set("Please drag only one file.");
-    return;
+    if (!e.dataTransfer || !e.dataTransfer.files) {
+      ErrorMessage.error("File drop not supported or no files detected.");
+      return;
+    }
+
+    if (e.dataTransfer.files.length === 0) {
+      ErrorMessage.warning("No files were dropped.");
+      return;
+    }
+
+    if (e.dataTransfer.files.length > 1) {
+      ErrorMessage.error("Please drag only one file.");
+      return;
+    }
+
+    // Get first dragged file.
+    const file = e.dataTransfer.files[0];
+    
+    // Validate file size (limit to 10MB)
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    if (file.size > maxSize) {
+      ErrorMessage.error("File is too large. Maximum size is 10MB.");
+      return;
+    }
+
+    // Check file type - allow both .json files and files without extension
+    const isJsonFile = file.type === "application/json" || 
+                      file.name.toLowerCase().endsWith('.json') ||
+                      file.type === "";
+
+    if (!isJsonFile) {
+      ErrorMessage.error("Please drag a JSON file.");
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.addEventListener("load", (e2) => {
+      try {
+        loadFromFileText(e2.target.result);
+        const bookList = document.getElementById("kfbc-book-list");
+        if (bookList) {
+          bookList.selectedIndex = 0;
+        }
+      } catch (error) {
+        ErrorMessage.handleError(error, 'Processing dropped file');
+      }
+    });
+
+    reader.addEventListener("error", () => {
+      ErrorMessage.error("Failed to read the dropped file.");
+    });
+
+    reader.readAsText(file);
+  } catch (error) {
+    ErrorMessage.handleError(error, 'Handling file drop');
   }
-
-  // Get first dragged file.
-  let file = e.dataTransfer.files[0];
-
-  if (!file.type.match("application/json")) {
-    ErrorMessage.set("Please drag a JSON file.");
-    return;
-  }
-
-  let reader = new FileReader();
-
-  reader.onload = function (e2) {
-    loadFromFileText(e2.target.result);
-    const bookList = document.getElementById("kfbc-book-list");
-    bookList.selectedIndex = 0;
-  };
-
-  reader.readAsText(file);
 });
 
 function loadFromStorage(title) {
-  const fileText = localStorage.getItem(`${storagePrefix}${title}`);
+  try {
+    ErrorMessage.clear();
+    
+    if (!title || title.trim() === "") {
+      loadFromFileText("{}");
+      return;
+    }
 
-  if (fileText == null) {
+    const fileText = localStorage.getItem(`${storagePrefix}${title}`);
+    if (fileText == null) {
+      ErrorMessage.warning(`No saved data found for "${title}"`);
+      loadFromFileText("{}");
+      return;
+    }
+
+    // eslint-disable-next-line no-global-assign, no-native-reassign
+    series = Series.load(title);
+    const currentVolume = series.currentVolume();
+    // eslint-disable-next-line no-global-assign, no-native-reassign
+    if (currentVolume !== null) {
+      series.selectedVolumeNumber = currentVolume.volumeNumber;
+    }
+
+    const targetDiv = document.getElementById("kfbc-content");
+    if (!targetDiv) {
+      throw new Error("Content container not found");
+    }
+    
+    targetDiv.replaceWith(series.toHtml(series));
+    Interface.refreshButtons();
+
+    // Initialize table and form navigation after loading
+    setTimeout(() => {
+      TableNavigator.enableAllNavigation();
+    }, 0);
+
+    ErrorMessage.success(`Loaded "${title}" successfully`);
+  } catch (error) {
+    ErrorMessage.handleError(error, `Loading "${title}" from storage`);
+    // Fallback to empty state
     loadFromFileText("{}");
-    return;
   }
-
-  // eslint-disable-next-line no-global-assign, no-native-reassign
-  series = Series.load(title);
-  const currentVolume = series.currentVolume();
-  // eslint-disable-next-line no-global-assign, no-native-reassign
-  if (currentVolume !== null) {
-    series.selectedVolumeNumber = currentVolume.volumeNumber;
-  }
-
-  const targetDiv = document.getElementById("kfbc-content");
-  targetDiv.replaceWith(series.toHtml(series));
-
-  Interface.refreshButtons();
-
-  // Initialize table and form navigation after loading
-  setTimeout(() => {
-    TableNavigator.enableAllNavigation();
-  }, 0);
 }
 
 function loadFromFileText(text) {
-  // eslint-disable-next-line no-global-assign, no-native-reassign
-  series = Series.fromJson(JSON.parse(text));
+  try {
+    ErrorMessage.clear();
+    
+    if (!text || typeof text !== 'string') {
+      throw new Error("Invalid file content");
+    }
 
-  const targetDiv = document.getElementById("kfbc-content");
-  targetDiv.replaceWith(series.toHtml(series));
+    let jsonData;
+    try {
+      jsonData = JSON.parse(text);
+    } catch (parseError) {
+      throw new Error(`Invalid JSON format: ${parseError.message}`);
+    }
 
-  document.getElementById("kfbc-content").style.removeProperty("display");
+    // eslint-disable-next-line no-global-assign, no-native-reassign
+    series = Series.fromJson(jsonData);
 
-  Interface.showSeriesSection("series");
-  Interface.refreshButtons();
+    const targetDiv = document.getElementById("kfbc-content");
+    if (!targetDiv) {
+      throw new Error("Content container not found");
+    }
+    
+    targetDiv.replaceWith(series.toHtml(series));
 
-  // Initialize table and form navigation after loading
-  setTimeout(() => {
-    TableNavigator.enableAllNavigation();
-  }, 0);
+    const contentDiv = document.getElementById("kfbc-content");
+    if (contentDiv) {
+      contentDiv.style.removeProperty("display");
+    }
+
+    Interface.showSeriesSection("series");
+    Interface.refreshButtons();
+
+    // Initialize table and form navigation after loading
+    setTimeout(() => {
+      TableNavigator.enableAllNavigation();
+    }, 0);
+
+    if (jsonData && Object.keys(jsonData).length > 0) {
+      ErrorMessage.success("File loaded successfully");
+    }
+  } catch (error) {
+    ErrorMessage.handleError(error, 'Loading file content');
+    
+    // Create minimal fallback series if JSON parsing completely fails
+    try {
+      // eslint-disable-next-line no-global-assign, no-native-reassign
+      series = Series.fromJson({});
+      const targetDiv = document.getElementById("kfbc-content");
+      if (targetDiv) {
+        targetDiv.replaceWith(series.toHtml(series));
+      }
+      Interface.refreshButtons();
+    } catch (fallbackError) {
+      console.error('Critical error during fallback:', fallbackError);
+      ErrorMessage.error('Critical error occurred. Please refresh the page.');
+    }
+  }
 }
 
 function addTemplateListItem(templateName, selectItem) {
   const templatesList = document.getElementById("kfbc-templates-list");
 
-  const templateListItem = document.createElement("option");
-
-  if (selectItem) {
-    templateListItem.selected = true;
-  }
-
-  templateListItem.textContent = templateName;
-  templateListItem.value = templateName.replaceAll(" ", "");
-  templatesList.appendChild(templateListItem);
+  templatesList.appendChild(Object.assign(document.createElement("option"), {
+    selected: selectItem || false,
+    textContent: templateName,
+    value: templateName.replaceAll(" ", ""),
+  }));
 }
 
 function addTemplateTable(templateName, templateText, isFirstTemplate) {
@@ -127,25 +219,21 @@ function addTemplateTable(templateName, templateText, isFirstTemplate) {
 // Hide all templates except for the one to show.
 function displayTemplate(templateList) {
   const templates = document.getElementsByClassName("kfbc-template-table");
-  Array.from(templates).forEach(function (element) {
+  for (const element of templates) {
     if (`kfbc-template-${templateList.value}` === element.id) {
       element.style.removeProperty("display");
     } else {
       element.style.display = "none";
     }
-  });
+  }
 }
 
 function addVolumeToList(volumesList, volumeNumber, selectVolume) {
-  const volumeListItem = document.createElement("option");
-
-  if (selectVolume) {
-    volumeListItem.selected = true;
-  }
-
-  volumeListItem.textContent = `Volume ${volumeNumber}`;
-  volumeListItem.value = `volume${volumeNumber}`;
-  volumesList.appendChild(volumeListItem);
+  volumesList.appendChild(Object.assign(document.createElement("option"), {
+    selected: selectVolume || false,
+    textContent: `Volume ${volumeNumber}`,
+    value: `volume${volumeNumber}`,
+  }));
 }
 
 function addLink(address, volumeContainer) {
@@ -155,81 +243,96 @@ function addLink(address, volumeContainer) {
     'div[name="kfbc-links"]>table[name="kfbc-links"]>tbody'
   );
 
-  const url = new URL(address);
-  
+  let url;
+  try {
+    url = new URL(address);
+  } catch (error) {
+    ErrorMessage.error(`Invalid URL: ${address}`);
+    return;
+  }
+
   const siteConfigs = {
     "www.amazon.co.jp": {
       name: "Amazon",
       tokens: {
         "Purchase Physical": /\/dp\/([0-9][^/]*)/,
-        "Purchase Digital": /\/dp\/([A-z][^/]*)/
-      }
+        "Purchase Digital": /\/dp\/([A-z][^/]*)/,
+      },
     },
     "bookwalker.jp": {
-      name: "Book Walker", 
-      tokens: { "Purchase Digital": /\/([^/]*)/ }
+      name: "Book Walker",
+      tokens: { "Purchase Digital": /\/([^/]*)/ },
     },
     "www.cdjapan.co.jp": {
       name: "CD Japan",
-      tokens: { "Purchase Physical": /\/product\/([^/]*)/ }
+      tokens: { "Purchase Physical": /\/product\/([^/]*)/ },
     },
     "www.kobo.com": {
       name: "Kobo",
-      tokens: { "Purchase Digital": /\/ebook\/([^/]*)/ }
+      tokens: { "Purchase Digital": /\/ebook\/([^/]*)/ },
     },
     "books.rakuten.co.jp": {
       name: "Rakuten",
       tokens: {
         "Purchase Physical": /\/rb\/([^/]*)/,
-        "Purchase Digital": /\/rk\/([^/]*)/
-      }
+        "Purchase Digital": /\/rk\/([^/]*)/,
+      },
     },
     "comic.pixiv.net": {
       name: "Pixiv",
-      tokens: { "Purchase Digital": /\/store\/variants\/([^/]*)/ }
+      tokens: { "Purchase Digital": /\/store\/variants\/([^/]*)/ },
     },
     "ebookjapan.yahoo.co.jp": {
       name: "Yahoo",
-      tokens: { "Purchase Physical": /\/books\/([^/]*\/[^/]*)/ }
+      tokens: { "Purchase Physical": /\/books\/([^/]*\/[^/]*)/ },
     },
     "learnnatively.com": {
       name: "Natively",
-      tokens: { Book: /\/book\/([^/]*)/, Series: /\/series\/([^/]*)/ }
-    }
+      tokens: { Book: /\/book\/([^/]*)/, Series: /\/series\/([^/]*)/ },
+    },
   };
 
-  const siteConfig = siteConfigs[url.hostname] || { name: `Unknown (${url.hostname})`, tokens: {} };
-  
+  const siteConfig = siteConfigs[url.hostname] || {
+    name: `Unknown (${url.hostname})`,
+    tokens: {},
+  };
+
   // Find matching token type
-  const tokenType = Object.entries(siteConfig.tokens)
-    .find(([, pattern]) => url.pathname.match(pattern))?.[0] || "Unknown";
+  const tokenType =
+    Object.entries(siteConfig.tokens).find(([, pattern]) =>
+      url.pathname.match(pattern)
+    )?.[0] || "Unknown";
 
   const rowElement = document.createElement("tr");
-  
+
   // Link cell
   const linkCell = Object.assign(document.createElement("td"), {
-    className: `kfbc-favicon kfbc-${siteConfig.name.toLowerCase().replace(" ", "-")}`
+    className: `kfbc-favicon kfbc-${siteConfig.name
+      .toLowerCase()
+      .replace(" ", "-")}`,
   });
-  
+
   const linkElement = Object.assign(document.createElement("a"), {
     href: address,
-    textContent: siteConfig.name
+    textContent: siteConfig.name,
   });
-  
+
   linkCell.appendChild(linkElement);
-  
+
   // Type cell
   const typeCell = Object.assign(document.createElement("td"), {
-    textContent: tokenType
+    textContent: tokenType,
   });
-  
+
   // Remove cell
   const removeCell = document.createElement("td");
   const removeSpan = Object.assign(document.createElement("span"), {
     className: "kfbc-clickable",
     textContent: "➖",
-    onclick: () => Interface.removeVolumeLink(removeSpan)
   });
+  removeSpan.addEventListener("click", () =>
+    Interface.removeVolumeLink(removeSpan)
+  );
   removeCell.appendChild(removeSpan);
 
   rowElement.append(linkCell, typeCell, removeCell);

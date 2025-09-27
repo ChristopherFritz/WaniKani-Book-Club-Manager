@@ -5,17 +5,14 @@
 */
 
 class Chapter {
-  constructor(chapterNumber) {
-    this.chapterNumber = chapterNumber.toString();
-    this.number = chapterNumber.toString();
-    this.title = "";
+  constructor(data = {}) {
+    this.chapterNumber = (data.number || data.chapterNumber || "").toString();
+    this.number = this.chapterNumber;
+    this.title = data.title || "";
   }
 
   static fromJson(json) {
-    let chapter = new Chapter(json.number);
-    chapter.title = json.title;
-
-    return chapter;
+    return EntityUtils.fromJson(Chapter, json);
   }
 
   // Use shared sync utility
@@ -27,54 +24,41 @@ class Chapter {
     const tableRow = document.createElement("tr");
     tableRow.dataset.number = this.number;
 
-    const numberCell = document.createElement("td");
-    numberCell.appendChild(
-      ValidationHelper.createValidatedInput(
-        "number",
-        "number",
-        this.number,
-        this,
-        this.syncValue,
-        Validators.presets.chapter,
-        { type: "text", required: true }
-      )
-    );
-    tableRow.appendChild(numberCell);
+    // Create cells using utility method
+    const cells = [
+      EntityUtils.createInputCell({
+        id: "number",
+        name: "number",
+        value: this.number,
+        object: this,
+        syncMethod: this.syncValue,
+        validator: Validators.presets.chapter,
+        options: { type: "text", required: true },
+      }),
+      EntityUtils.createInputCell({
+        id: "title",
+        name: "title",
+        value: this.title,
+        object: this,
+        syncMethod: this.syncValue,
+        validator: Validators.presets.optionalText,
+        options: { type: "text", placeholder: "Chapter title (optional)" },
+      }),
+      EntityUtils.createRemoveCell(() => this.removeChapter(tableRow, series)),
+    ];
 
-    const titleCell = document.createElement("td");
-    titleCell.appendChild(
-      ValidationHelper.createValidatedInput(
-        "title",
-        "title",
-        this.title,
-        this,
-        this.syncValue,
-        Validators.presets.optionalText,
-        { type: "text", placeholder: "Chapter title (optional)" }
-      )
-    );
-    tableRow.appendChild(titleCell);
-
-    const removeCell = document.createElement("td");
-    removeCell.textContent = "➖";
-    removeCell.classList.add("kfbc-clickable");
-    removeCell.addEventListener("click", () => {
-      this.removeChapter(removeCell, series);
-    });
-    tableRow.appendChild(removeCell);
-
-    // Enable keyboard navigation for this row
+    cells.forEach((cell) => tableRow.appendChild(cell));
     TableNavigator.enableRowNavigation(tableRow);
 
     return tableRow;
   }
 
-  removeChapter(element, series) {
+  removeChapter(tableRow, series) {
     const selectedVolume = series.selectedVolume();
-    const chapterNumber = element.parentElement.dataset.number;
+    const chapterNumber = tableRow.dataset.number;
     if (chapterNumber in selectedVolume.chapters) {
       delete selectedVolume.chapters[chapterNumber];
     }
-    element.parentElement.remove();
+    tableRow.remove();
   }
 }

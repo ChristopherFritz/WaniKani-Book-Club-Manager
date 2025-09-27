@@ -17,63 +17,52 @@
  * A series contains one or more volumes.
  */
 class Series {
-  constructor(bookTitle) {
-    this.bookTitle = bookTitle;
-    this.bookEmoji = "";
-    this.bookClub = "";
-    this.seriesHomeThread = null;
-    this.shortDateFormat = "";
-    this.longDateFormat = "";
-    this.chapterNumberPrefix = "";
-    this.chapterNumberSuffix = "";
-    this.volumes = {};
-    this.templates = {};
-    this.vocabularySheet = {};
-    this.selectedVolumeNumber = -1;
+  constructor(data = {}) {
+    this.bookTitle = data.bookTitle ?? "";
+    this.bookEmoji = data.bookEmoji ?? "";
+    this.bookClub = data.bookClub ?? "";
+    this.seriesHomeThread = data.seriesHomeThread ?? null;
+    this.shortDateFormat = data.shortDateFormat ?? "";
+    this.longDateFormat = data.longDateFormat ?? "";
+    this.chapterNumberPrefix = data.chapterNumberPrefix ?? "";
+    this.chapterNumberSuffix = data.chapterNumberSuffix ?? "";
+    this.volumes = data.volumes ?? {};
+    this.templates = data.templates ?? {};
+    this.vocabularySheet = data.vocabularySheet ?? {};
+    this.selectedVolumeNumber = data.selectedVolumeNumber ?? -1;
   }
 
   static fromJson(json) {
-    const s = new Series(json.bookTitle);
+    const processedJson = {
+      ...json,
+      volumes: json.volumes
+        ? EntityUtils.mapEntities(json.volumes, Volume.fromJson, "volumeNumber")
+        : { 1: new Volume({ volumeNumber: 1 }) },
+    };
 
-    // Direct assignment with modern destructuring approach
-    Object.assign(s, {
-      bookEmoji: json.bookEmoji,
-      bookClub: json.bookClub,
-      seriesHomeThread: json.seriesHomeThread,
-      shortDateFormat: json.shortDateFormat,
-      longDateFormat: json.longDateFormat,
-      chapterNumberPrefix: json.chapterNumberPrefix,
-      chapterNumberSuffix: json.chapterNumberSuffix,
-      vocabularySheet: json.vocabularySheet
-    });
-
-    // Modern volume processing
-    if (json.volumes) {
-      for (const [volumeNumber, volumeJson] of Object.entries(json.volumes)) {
-        const volume = Volume.fromJson(volumeJson);
-        s.volumes[volume.volumeNumber] = volume;
-      }
-    } else {
-      s.volumes[1] = new Volume(1);
-    }
-
-    // Simplified template processing
-    if (json.templates) {
-      s.templates = { ...json.templates };
-    }
-
-    return s;
+    return EntityUtils.fromJson(Series, processedJson);
   }
 
   static load(seriesTitle) {
-    // Load a blank entry if there is no title.
-    if (seriesTitle === "") {
+    try {
+      // Load a blank entry if there is no title.
+      if (seriesTitle === "") {
+        return this.fromJson({});
+      }
+
+      const stored = localStorage.getItem(`${storagePrefix}${seriesTitle}`);
+      if (!stored) {
+        console.warn(`No data found for series: ${seriesTitle}`);
+        return this.fromJson({});
+      }
+
+      const parsed = JSON.parse(stored);
+      return this.fromJson(parsed);
+    } catch (error) {
+      console.error('Failed to load series from storage:', error);
+      ErrorMessage.handleError(error, 'Loading series data');
       return this.fromJson({});
     }
-
-    return this.fromJson(
-      JSON.parse(localStorage.getItem(`${storagePrefix}${seriesTitle}`))
-    );
   }
 
   selectedVolume() {
@@ -91,7 +80,7 @@ class Series {
     const today = new Date();
     let soonestVolume = null;
     let soonestFutureVolume = null;
-    
+
     for (const volume of Object.values(this.volumes)) {
       const startDate = volume.startDate();
       if (!isDate(startDate)) continue;
@@ -114,15 +103,17 @@ class Series {
   nextVolume() {
     const today = new Date();
     const oldestDate = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
-    
+
     return Object.values(this.volumes)
-      .filter(volume => {
+      .filter((volume) => {
         const startDate = volume.startDate();
         return isDate(startDate) && new Date(startDate) >= oldestDate;
       })
       .reduce((soonest, volume) => {
         if (!soonest) return volume;
-        return new Date(volume.startDate()) < new Date(soonest.startDate()) ? volume : soonest;
+        return new Date(volume.startDate()) < new Date(soonest.startDate())
+          ? volume
+          : soonest;
       }, null);
   }
 
@@ -136,15 +127,15 @@ class Series {
     const selectElement = Object.assign(document.createElement("select"), {
       id: `kfbc-${templateTypeID}`,
       name: templateTypeName,
-      value: selectedItemText
+      value: selectedItemText,
     });
 
     // Add blank option and template options
     selectElement.appendChild(document.createElement("option"));
-    Object.keys(this.templates).forEach(templateName => {
+    Object.keys(this.templates).forEach((templateName) => {
       const option = Object.assign(document.createElement("option"), {
         textContent: templateName,
-        value: templateName
+        value: templateName,
       });
       selectElement.appendChild(option);
     });
@@ -246,21 +237,26 @@ class Series {
       { value: "", text: "" },
       { value: "abbc", text: "Absolute Beginner" },
       { value: "bbc", text: "Beginner" },
-      { value: "ibc", text: "Intermediate" },
-      { value: "abc", text: "Advanced" }
+      { value: "ibc", text: "Intermediate Book" },
+      { value: "imc", text: "Intermediate Manga" },
+      { value: "abc", text: "Advanced" },
     ];
 
     const bookClubSelect = Object.assign(document.createElement("select"), {
       id: "kfbc-book-club",
       name: "bookClub",
-      value: this.bookClub
     });
 
     bookClubOptions.forEach(({ value, text }) => {
-      const option = Object.assign(document.createElement("option"), { value, textContent: text });
+      const option = Object.assign(document.createElement("option"), {
+        value,
+        textContent: text,
+      });
       bookClubSelect.appendChild(option);
     });
 
+    // Set the selected value after options are added
+    bookClubSelect.value = this.bookClub;
     bookClubSelect.addEventListener("input", this.syncValue(this));
     seriesDiv.appendChild(bookClubSelect);
 
@@ -417,20 +413,21 @@ class Series {
     const volumeSelectionDiv = Interface.createDiv();
     volumeSelectionDiv.appendChild(document.createTextNode("Volume: "));
     const currentVolume = this.currentVolume();
-    
+
     const volumeSelect = Object.assign(document.createElement("select"), {
       id: "kfbc-volumes-list",
-      onchange: () => Interface.displayVolume(volumeSelect, this)
     });
+    volumeSelect.addEventListener("change", () =>
+      Interface.displayVolume(volumeSelect, this)
+    );
 
-    Object.entries(this.volumes).forEach(([volumeNumber, volume]) => {
-      const option = Object.assign(document.createElement("option"), {
+    volumeSelect.append(...Object.entries(this.volumes).map(([volumeNumber, volume]) =>
+      Object.assign(document.createElement("option"), {
         value: `volume${volumeNumber}`,
         textContent: `Volume ${volumeNumber}`,
-        selected: currentVolume?.volumeNumber == volumeNumber
-      });
-      volumeSelect.appendChild(option);
-    });
+        selected: currentVolume?.volumeNumber == volumeNumber,
+      })
+    ));
 
     volumeSelectionDiv.appendChild(volumeSelect);
 
@@ -446,18 +443,49 @@ class Series {
     const volumeButtonsDiv = Interface.createDiv("volume-buttons");
 
     const volumeButtons = [
-      { id: "show-volume", text: "Volume", action: () => Interface.showVolumeSection("volume", this) },
-      { id: "show-volume-links", text: "Links", action: () => Interface.showVolumeSection("links", this) },
-      { id: "show-chapters", text: "Chapters", action: () => Interface.showVolumeSection("chapters", this) },
-      { id: "show-weeks", text: "Weeks", action: () => Interface.showVolumeSection("weeks", this) },
-      { id: "add-new-volume-link", text: "➕ Add a link", action: () => Interface.addNewVolumeLink(this), display: "none" },
-      { id: "add-new-chapter", text: "➕ Add a chapter", action: () => Interface.addNewChapter(this), display: "none" },
-      { id: "add-new-week", text: "➕ Add a week", action: () => Interface.addNewWeek(this), display: "none" }
+      {
+        id: "show-volume",
+        text: "Volume",
+        action: () => Interface.showVolumeSection("volume", this),
+      },
+      {
+        id: "show-volume-links",
+        text: "Links",
+        action: () => Interface.showVolumeSection("links", this),
+      },
+      {
+        id: "show-chapters",
+        text: "Chapters",
+        action: () => Interface.showVolumeSection("chapters", this),
+      },
+      {
+        id: "show-weeks",
+        text: "Weeks",
+        action: () => Interface.showVolumeSection("weeks", this),
+      },
+      {
+        id: "add-new-volume-link",
+        text: "➕ Add a link",
+        action: () => Interface.addNewVolumeLink(this),
+        display: "none",
+      },
+      {
+        id: "add-new-chapter",
+        text: "➕ Add a chapter",
+        action: () => Interface.addNewChapter(this),
+        display: "none",
+      },
+      {
+        id: "add-new-week",
+        text: "➕ Add a week",
+        action: () => Interface.addNewWeek(this),
+        display: "none",
+      },
     ];
 
-    volumeButtons.forEach(({ id, text, action, display }) => {
-      volumeButtonsDiv.appendChild(Interface.createButton(id, text, action, display || ""));
-    });
+    volumeButtonsDiv.append(...volumeButtons.map(({ id, text, action, display }) =>
+      Interface.createButton(id, text, action, display || "")
+    ));
     volumesDiv.appendChild(volumeButtonsDiv);
 
     const volumesContainer = Interface.createDiv("volumes-container");
@@ -481,14 +509,16 @@ class Series {
 
     const templateDiv = Interface.createDiv("add-new-template-container");
     templateDiv.appendChild(document.createTextNode("Template: "));
-    const templatesListSelect = document.createElement("select");
-    templatesListSelect.id = "kfbc-templates-list";
-    for (const [templateName, template] of Object.entries(this.templates)) {
-      const templateOption = document.createElement("option");
-      templateOption.value = templateName.replaceAll(" ", "");
-      templateOption.textContent = templateName;
-      templatesListSelect.appendChild(templateOption);
-    }
+    const templatesListSelect = Object.assign(document.createElement("select"), {
+      id: "kfbc-templates-list",
+    });
+    
+    templatesListSelect.append(...Object.entries(this.templates).map(([templateName]) =>
+      Object.assign(document.createElement("option"), {
+        value: templateName.replaceAll(" ", ""),
+        textContent: templateName,
+      })
+    ));
     templatesListSelect.addEventListener("input", () => {
       const templateKey = `kfbc-template-${templatesListSelect.value}`;
       const templateName =
@@ -538,7 +568,7 @@ class Series {
 
     contentElement.appendChild(templatesDiv);
 
-    // Initialize keyboard navigation for all tables and forms after content is built
+    // Initialize keyboard navigation for all tables after content is built
     setTimeout(() => {
       TableNavigator.enableAllNavigation();
     }, 0);
@@ -552,78 +582,99 @@ class Series {
   download() {
     ErrorMessage.clear();
 
-    let filename = this.bookTitle;
-    if (!filename) {
-      ErrorMessage.set("Cannot save without a series title.");
+    if (!this.bookTitle) {
+      ErrorMessage.error("Cannot save without a series title.");
       return;
     }
 
-    let text = JSON.stringify(this);
+    try {
+      const filename = this.bookTitle;
+      const text = JSON.stringify(this, null, 2); // Pretty print JSON
+      
+      // Create and trigger download
+      const element = Object.assign(document.createElement("a"), {
+        href: `data:application/json;charset=utf-8,${encodeURIComponent(text)}`,
+        download: `${filename}.json`,
+        style: { display: "none" }
+      });
 
-    let element = document.createElement("a");
-    element.setAttribute(
-      "href",
-      `data:application/json;charset=utf-8,${encodeURIComponent(text)}`
-    );
-    element.setAttribute("download", `${filename}.json`);
-
-    element.style.display = "none";
-    document.body.appendChild(element);
-
-    element.click();
-
-    document.body.removeChild(element);
+      document.body.appendChild(element);
+      element.click();
+      document.body.removeChild(element);
+      
+      ErrorMessage.success("File downloaded successfully");
+    } catch (error) {
+      ErrorMessage.handleError(error, 'Downloading series file');
+    }
   }
 
   save() {
     ErrorMessage.clear();
 
     if (!this.bookTitle) {
-      ErrorMessage.set("Cannot save without a series title.");
+      ErrorMessage.error("Cannot save without a series title.");
       return;
     }
 
-    const bookList = document.getElementById("kfbc-book-list");
+    try {
+      const bookList = document.getElementById("kfbc-book-list");
+      if (!bookList) {
+        throw new Error("Book list element not found");
+      }
 
-    let storageKey = storagePrefix + this.bookTitle;
-    localStorage.setItem(storageKey, JSON.stringify(this));
+      const storageKey = `${storagePrefix}${this.bookTitle}`;
+      const serialized = JSON.stringify(this);
+      
+      // Check if localStorage is available and has space
+      if (typeof Storage === "undefined") {
+        throw new Error("Local storage is not supported");
+      }
 
-    // Add a new entry to the dropdown list.
-    const isNewSeries = bookList.selectedIndex === 0;
-    if (isNewSeries) {
-      let listAlreadyContainsBook = false;
-      for (let i = 0; i < bookList.length; ++i) {
-        if (bookList[i].value === this.bookTitle) {
-          listAlreadyContainsBook = true;
-          break;
+      // Add a new entry to the dropdown list.
+      const isNewSeries = bookList.selectedIndex === 0;
+      if (isNewSeries) {
+        let listAlreadyContainsBook = false;
+        for (let i = 0; i < bookList.length; ++i) {
+          if (bookList[i].value === this.bookTitle) {
+            listAlreadyContainsBook = true;
+            break;
+          }
+        }
+        if (listAlreadyContainsBook) {
+          const response = confirm(
+            "There is already an entry for this book/series stored in the browser.  This entry will be replaced by the displayed book/series."
+          );
+          if (response) {
+            bookList.value = this.bookTitle;
+          } else {
+            ErrorMessage.warning("Save to browser cancelled.");
+            return;
+          }
         }
       }
-      if (listAlreadyContainsBook) {
-        const response = confirm(
-          "There is already an entry for this book/series stored in the browser.  This entry will be replaced by the displayed book/series."
-        );
-        if (response) {
-          bookList.value = this.bookTitle;
-        } else {
-          ErrorMessage.set("Save to browser cancelled.");
-          return;
-        }
+
+      const titleChanged =
+        bookList.selectedIndex !== 0 && bookList.value !== this.bookTitle;
+
+      // If the title changed, delete the old entry and update the book list.
+      if (titleChanged) {
+        this.deleteFromStorage(false);
       }
-    }
+      
+      // Save to localStorage
+      localStorage.setItem(storageKey, serialized);
+      
+      if (titleChanged || isNewSeries) {
+        // Add and select new book list entry
+        bookList.appendChild(Object.assign(document.createElement("option"), {
+          textContent: this.bookTitle,
+        }));
+        bookList.value = this.bookTitle;
+      }
 
-    const titleChanged =
-      bookList.selectedIndex !== 0 && bookList.value !== this.bookTitle;
-
-    // If the title changed, delete the old entry and update the book list.
-    if (titleChanged) {
-      this.deleteFromStorage(false);
-    }
-    if (titleChanged || isNewSeries) {
-      // Add and select new book list entry
-      const bookEntry = document.createElement("option");
-      bookEntry.textContent = this.bookTitle;
-      bookList.appendChild(bookEntry);
-      bookList.value = this.bookTitle;
+      ErrorMessage.success("Series saved successfully");
+    } catch (error) {
+      ErrorMessage.handleError(error, 'Saving series');
     }
   }
 

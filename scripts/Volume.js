@@ -7,41 +7,24 @@
 */
 
 class Volume {
-  constructor(volumeNumber) {
-    this.volumeNumber = volumeNumber.toString();
-    this.volumeHomeThread = "";
-    this.coverImage = "";
-    this.vocabularyList = "";
-    this.volumeTemplate = "";
-    this.weeklyTemplate = "";
-    // this.links = []
-    this.chapters = {};
-    this.weeks = {};
+  constructor(data = {}) {
+    this.volumeNumber = data.volumeNumber?.toString() ?? "";
+    this.volumeHomeThread = data.volumeHomeThread ?? "";
+    this.coverImage = data.coverImage ?? "";
+    this.vocabularyList = data.vocabularyList ?? "";
+    this.volumeTemplate = data.volumeTemplate ?? "";
+    this.weeklyTemplate = data.weeklyTemplate ?? "";
+    this.chapters = data.chapters ?? {};
+    this.weeks = data.weeks ?? {};
   }
 
   static fromJson(json) {
-    const volume = new Volume(json.volumeNumber);
-    
-    Object.assign(volume, {
-      volumeHomeThread: json.volumeHomeThread,
-      coverImage: json.coverImage,
-      vocabularyList: json.vocabularyList,
-      volumeTemplate: json.volumeTemplate,
-      weeklyTemplate: json.weeklyTemplate
+    return EntityUtils.fromJson(Volume, json, {
+      chapters: (chapters) =>
+        EntityUtils.mapEntities(chapters, Chapter.fromJson, "chapterNumber"),
+      weeks: (weeks) =>
+        EntityUtils.mapEntities(weeks, Week.fromJson, "weekNumber"),
     });
-
-    // Process chapters and weeks
-    Object.entries(json.chapters || {}).forEach(([, chapterJson]) => {
-      const chapter = Chapter.fromJson(chapterJson);
-      volume.chapters[chapter.chapterNumber] = chapter;
-    });
-
-    Object.entries(json.weeks || {}).forEach(([, weekJson]) => {
-      const week = Week.fromJson(weekJson);
-      volume.weeks[week.weekNumber] = week;
-    });
-
-    return volume;
   }
 
   currentWeek() {
@@ -50,7 +33,7 @@ class Volume {
     const oldestDate = new Date(today.getTime() - sixDays);
     const newestDate = new Date(today.getTime() + sixDays);
 
-    return Object.values(this.weeks).find(week => {
+    return Object.values(this.weeks).find((week) => {
       const weekDate = new Date(Date.parse(week.startDate));
       return weekDate > oldestDate && weekDate < newestDate;
     });
@@ -58,7 +41,9 @@ class Volume {
 
   startDate() {
     const sortedWeekKeys = Object.keys(this.weeks).sort();
-    return sortedWeekKeys.length > 0 ? this.weeks[sortedWeekKeys[0]].startDate : undefined;
+    return sortedWeekKeys.length > 0
+      ? this.weeks[sortedWeekKeys[0]].startDate
+      : undefined;
   }
 
   // Use shared sync utilities
@@ -176,15 +161,15 @@ class Volume {
     chaptersTable.setAttribute("name", "kfbc-chapters");
 
     const chaptersTableHead = document.createElement("thead");
-
     const chaptersHeaderRow = document.createElement("tr");
-    const chapterHeaders = ["Number", "Title", "Remove"];
-    chapterHeaders.forEach((headerText) => {
-      const headerElement = document.createElement("th");
-      headerElement.textContent = headerText;
-      chaptersHeaderRow.appendChild(headerElement);
-    });
-    chaptersTableHead.append(chaptersHeaderRow);
+    
+    chaptersHeaderRow.append(...["Number", "Title", "Remove"].map(headerText =>
+      Object.assign(document.createElement("th"), {
+        textContent: headerText,
+      })
+    ));
+    
+    chaptersTableHead.appendChild(chaptersHeaderRow);
     chaptersTable.appendChild(chaptersTableHead);
 
     const chaptersTableBody = document.createElement("tbody");
@@ -203,22 +188,18 @@ class Volume {
     weeksTable.setAttribute("name", "kfbc-weeks");
 
     const weeksTableHead = document.createElement("thead");
-
     const weeksHeaderRow = document.createElement("tr");
+    
     const weekHeaders = [
-      "Week",
-      "Thread",
-      "Start Date",
-      "Chapters",
-      "Start Page",
-      "End Page",
-      "Remove",
+      "Week", "Thread", "Start Date", "Chapters", "Start Page", "End Page", "Remove"
     ];
-    weekHeaders.forEach((headerText) => {
-      const headerElement = document.createElement("th");
-      headerElement.textContent = headerText;
-      weeksHeaderRow.appendChild(headerElement);
-    });
+    
+    weeksHeaderRow.append(...weekHeaders.map(headerText =>
+      Object.assign(document.createElement("th"), {
+        textContent: headerText,
+      })
+    ));
+    
     weeksTableHead.appendChild(weeksHeaderRow);
     weeksTable.appendChild(weeksTableHead);
 

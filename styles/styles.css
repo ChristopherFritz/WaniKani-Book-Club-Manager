@@ -60,8 +60,7 @@ body#kfbc-form {
 #kfbc-form #kfbc-templates td {
   vertical-align: top;
 }
-#kfbc-form
-#kfbc-form summary:hover,
+#kfbc-form #kfbc-form summary:hover,
 #kfbc-form .kfbc-clickable {
   cursor: pointer;
 }
@@ -174,29 +173,6 @@ textarea[name="kfbc-template-markdown"] {
 
 #kfbc-form table.kfbc-navigation-enabled:hover::before {
   opacity: 1;
-}
-
-/* Form navigation styles */
-#kfbc-form input[data-form-nav-enabled]:focus {
-  border-color: #007bff;
-  box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
-  background-color: var(--d-button-default-bg-color) !important;
-}
-
-/* Form navigation hint */
-#kfbc-form #kfbc-content:hover::after {
-  content: "⬆️⬇️ Use arrow keys to navigate between fields";
-  position: fixed;
-  bottom: 10px;
-  right: 10px;
-  font-size: 0.75em;
-  color: #666;
-  background: rgba(255, 255, 255, 0.9);
-  padding: 4px 8px;
-  border-radius: 4px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  z-index: 1000;
-  pointer-events: none;
 }
 
 /* Discourse/WaniKani-specific styles */

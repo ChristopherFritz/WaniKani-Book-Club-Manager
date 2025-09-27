@@ -24,6 +24,14 @@ class SyncUtils {
   static createSyncHandler(object, validator = null) {
     return function () {
       try {
+        if (!object || typeof object !== 'object') {
+          throw new Error('Invalid target object for sync handler');
+        }
+
+        if (!this.name) {
+          throw new Error('Input element missing name attribute');
+        }
+
         let newValue = this.value;
 
         if (validator) {
@@ -37,11 +45,26 @@ class SyncUtils {
 
         if (validator) {
           this.classList.add("kfbc-input-success");
-          setTimeout(() => this.classList.remove("kfbc-input-success"), 2000);
+          setTimeout(() => {
+            try {
+              this.classList.remove("kfbc-input-success");
+            } catch (e) {
+              // Element might have been removed from DOM
+              console.warn('Could not remove success class - element may be removed');
+            }
+          }, 2000);
         }
       } catch (error) {
         console.error("Error updating value:", error);
-        Validators.showError(this, "Failed to update value");
+        const errorMessage = error.message || "Failed to update value";
+        
+        if (typeof Validators !== 'undefined' && Validators.showError) {
+          Validators.showError(this, errorMessage);
+        } else {
+          // Fallback error display
+          this.style.borderColor = 'red';
+          this.title = errorMessage;
+        }
       }
     };
   }
@@ -66,12 +89,107 @@ class SyncUtils {
   static createCheckboxSyncHandler(object) {
     return function () {
       try {
-        Validators.clearError(this);
+        if (!object || typeof object !== 'object') {
+          throw new Error('Invalid target object for checkbox sync handler');
+        }
+
+        if (!this.name) {
+          throw new Error('Checkbox element missing name attribute');
+        }
+
+        if (typeof Validators !== 'undefined' && Validators.clearError) {
+          Validators.clearError(this);
+        }
+        
         object[this.name] = this.checked;
       } catch (error) {
         console.error("Error updating checked state:", error);
-        Validators.showError(this, "Failed to update checkbox");
+        const errorMessage = error.message || "Failed to update checkbox";
+        
+        if (typeof Validators !== 'undefined' && Validators.showError) {
+          Validators.showError(this, errorMessage);
+        } else {
+          // Fallback error display
+          this.style.borderColor = 'red';
+          this.title = errorMessage;
+        }
       }
     };
+  }
+}
+
+/**
+ * Shared entity utilities to reduce class boilerplate
+ */
+class EntityUtils {
+  /**
+   * Generic fromJson method that works with any constructor
+   * @param {Function} Constructor - Class constructor
+   * @param {Object} json - JSON data
+   * @param {Object} customProcessors - Custom field processors
+   * @returns {Object} New instance
+   */
+  static fromJson(Constructor, json, customProcessors = {}) {
+    const processedData = { ...json };
+
+    // Apply any custom processing for specific fields
+    Object.entries(customProcessors).forEach(([field, processor]) => {
+      if (json[field]) {
+        processedData[field] = processor(json[field]);
+      }
+    });
+
+    return new Constructor(processedData);
+  }
+
+  /**
+   * Maps a collection of JSON objects to entity instances
+   * @param {Object} entitiesObj - Object containing entity JSON data
+   * @param {Function} fromJsonMethod - Method to convert JSON to entity
+   * @param {string} keyField - Field to use as key in result object
+   * @returns {Object} Mapped entities object
+   */
+  static mapEntities(entitiesObj, fromJsonMethod, keyField) {
+    const result = {};
+    Object.entries(entitiesObj || {}).forEach(([, entityJson]) => {
+      const entity = fromJsonMethod(entityJson);
+      result[entity[keyField]] = entity;
+    });
+    return result;
+  }
+
+  /**
+   * Creates table cells with input fields in a more streamlined way
+   * @param {Object} config - Cell configuration
+   * @returns {HTMLElement} Table cell element
+   */
+  static createInputCell(config) {
+    const cell = document.createElement("td");
+    cell.appendChild(
+      ValidationHelper.createValidatedInput(
+        config.id,
+        config.name,
+        config.value,
+        config.object,
+        config.syncMethod,
+        config.validator,
+        config.options
+      )
+    );
+    return cell;
+  }
+
+  /**
+   * Creates a remove button cell
+   * @param {Function} removeHandler - Function to call when clicked
+   * @returns {HTMLElement} Table cell with remove button
+   */
+  static createRemoveCell(removeHandler) {
+    const cell = Object.assign(document.createElement("td"), {
+      textContent: "➖",
+      className: "kfbc-clickable",
+    });
+    cell.addEventListener("click", removeHandler);
+    return cell;
   }
 }

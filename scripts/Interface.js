@@ -39,33 +39,28 @@ class Interface {
     type = "text",
     options = {}
   ) {
-    const input = document.createElement("input");
-    input.setAttribute("id", `kfbc-${id}`);
-    input.setAttribute("name", name);
-    input.setAttribute("type", type);
+    // Create input with basic properties
+    const input = Object.assign(document.createElement("input"), {
+      id: `kfbc-${id}`,
+      name,
+      type,
+      ...(type === "checkbox" ? { checked: value } : { value }),
+    });
 
-    if (type === "checkbox") {
-      input.checked = value;
-    } else {
-      input.value = value;
-    }
+    // Set validation attributes using modern property assignment
+    const optionsMap = {
+      required: "required",
+      placeholder: "placeholder", 
+      maxLength: "maxlength",
+      min: "min",
+      max: "max",
+    };
 
-    // Add validation attributes if provided
-    if (options.required) {
-      input.setAttribute("required", "required");
-    }
-    if (options.placeholder) {
-      input.setAttribute("placeholder", options.placeholder);
-    }
-    if (options.maxLength) {
-      input.setAttribute("maxlength", options.maxLength);
-    }
-    if (options.min !== undefined) {
-      input.setAttribute("min", options.min);
-    }
-    if (options.max !== undefined) {
-      input.setAttribute("max", options.max);
-    }
+    Object.entries(options)
+      .filter(([key, val]) => optionsMap[key] && val !== undefined)
+      .forEach(([key, val]) => {
+        input.setAttribute(optionsMap[key], val === true ? key : val);
+      });
 
     // Store the original handler for potential replacement
     input._originalHandler = inputHandler;
@@ -84,10 +79,10 @@ class Interface {
 
   /** Streamlined creation of label elements. */
   static createLabel(forId, text) {
-    const label = document.createElement("label");
-    label.setAttribute("for", `kfbc-${forId}`);
-    label.textContent = text;
-    return label;
+    return Object.assign(document.createElement("label"), {
+      htmlFor: `kfbc-${forId}`,
+      textContent: text,
+    });
   }
 
   /** Streamlined creation of button elements. */
@@ -95,8 +90,8 @@ class Interface {
     const button = Object.assign(document.createElement("button"), {
       id: `kfbc-${id}`,
       textContent: text,
-      onclick: inputHandler
     });
+    button.addEventListener("click", inputHandler);
     button.classList.add("btn", "btn-icon-text", "btn-primary", "create");
     if (display) button.style.display = display;
     return button;
@@ -108,14 +103,16 @@ class Interface {
     if (labelConfig) {
       wrapper.appendChild(this.createLabel(labelConfig.for, labelConfig.text));
     }
-    wrapper.appendChild(this.createInput(
-      inputConfig.id,
-      inputConfig.name,
-      inputConfig.value,
-      inputConfig.handler,
-      inputConfig.type,
-      inputConfig.options
-    ));
+    wrapper.appendChild(
+      this.createInput(
+        inputConfig.id,
+        inputConfig.name,
+        inputConfig.value,
+        inputConfig.handler,
+        inputConfig.type,
+        inputConfig.options
+      )
+    );
     return wrapper;
   }
 
@@ -123,16 +120,13 @@ class Interface {
   static createButtonGroup(buttonConfigs, containerClass = "") {
     const container = this.createDiv("", "block");
     if (containerClass) container.className = containerClass;
-    
-    buttonConfigs.forEach(config => {
-      container.appendChild(this.createButton(
-        config.id,
-        config.text,
-        config.action,
-        config.display
-      ));
+
+    buttonConfigs.forEach((config) => {
+      container.appendChild(
+        this.createButton(config.id, config.text, config.action, config.display)
+      );
     });
-    
+
     return container;
   }
 
@@ -143,19 +137,14 @@ class Interface {
     const keys = Object.keys(localStorage);
     const bookList = document.getElementById("kfbc-book-list");
 
-    for (let key of keys) {
-      if (!key.startsWith(storagePrefix)) {
-        continue;
-      }
-      if (localStorage.getItem(key) == null) {
-        continue;
-      }
-      const value = JSON.parse(localStorage.getItem(key));
-
-      const bookEntry = document.createElement("option");
-      bookEntry.textContent = value.bookTitle;
-      bookList.appendChild(bookEntry);
-    }
+    keys
+      .filter(key => key.startsWith(storagePrefix) && localStorage.getItem(key))
+      .forEach(key => {
+        const value = JSON.parse(localStorage.getItem(key));
+        bookList.appendChild(Object.assign(document.createElement("option"), {
+          textContent: value.bookTitle,
+        }));
+      });
   }
 
   static refreshButtons() {
@@ -200,48 +189,57 @@ class Interface {
   }
 
   static showVolumeSection(sectionToShow, seriesREMOVEME) {
-    const volumeNumber = document.getElementById("kfbc-volumes-list").value.replace("volume", "");
+    const volumeNumber = document
+      .getElementById("kfbc-volumes-list")
+      .value.replace("volume", "");
     const volume = series.volumes[volumeNumber];
 
-    // Hide all volume sections
-    ["volume", "links", "chapters", "weeks"].forEach(name => {
-      const element = document.querySelector(`div[id="kfbc-volume${volume.volumeNumber}"] div[name="kfbc-${name}"]`);
-      if (element) element.style.display = "none";
-    });
-
-    // Hide all add buttons
-    const addButtons = ["kfbc-add-new-volume-link", "kfbc-add-new-chapter", "kfbc-add-new-week"];
-    addButtons.forEach(id => {
-      const button = document.getElementById(id);
-      if (button) button.style.display = "none";
-    });
+    // Hide all volume sections and add buttons
+    const elementsToHide = [
+      ...["volume", "links", "chapters", "weeks"].map(name => 
+        document.querySelector(`div[id="kfbc-volume${volume.volumeNumber}"] div[name="kfbc-${name}"]`)
+      ),
+      ...["kfbc-add-new-volume-link", "kfbc-add-new-chapter", "kfbc-add-new-week"]
+        .map(id => document.getElementById(id))
+    ];
+    
+    elementsToHide
+      .filter(element => element)
+      .forEach(element => element.style.display = "none");
 
     // Show appropriate add button and set display style
     const sectionConfig = {
       links: { button: "kfbc-add-new-volume-link", display: "block" },
       chapters: { button: "kfbc-add-new-chapter", display: "block" },
       weeks: { button: "kfbc-add-new-week", display: "block" },
-      volume: { display: "grid" }
+      volume: { display: "grid" },
     };
 
     const config = sectionConfig[sectionToShow] || { display: "grid" };
-    
+
     if (config.button) {
       const button = document.getElementById(config.button);
       if (button) button.style.removeProperty("display");
     }
 
-    const targetElement = document.querySelector(`div[id="kfbc-volume${volume.volumeNumber}"] div[name="kfbc-${sectionToShow}"]`);
+    const targetElement = document.querySelector(
+      `div[id="kfbc-volume${volume.volumeNumber}"] div[name="kfbc-${sectionToShow}"]`
+    );
     if (targetElement) targetElement.style.display = config.display;
   }
 
   static allVolumes() {
-    return document.getElementsByClassName("volumeContainer");
+    return document.getElementsByClassName("kfbc-volume-container");
   }
 
   /** Returns the current volume's container element. */
   static currentVolume() {
-    return Array.from(this.allVolumes()).find(element => element.style.display !== "none");
+    for (const element of this.allVolumes()) {
+      if (element.style.display !== "none") {
+        return element;
+      }
+    }
+    return null;
   }
 
   static addNewVolume(series) {
@@ -256,11 +254,25 @@ class Interface {
     }
     const newVolumeNumber = Number(lastVolumeNumber) + 1;
 
-    series.volumes[newVolumeNumber] = new Volume(newVolumeNumber);
+    // Get template defaults from the previous volume if it exists
+    let volumeTemplate = "";
+    let weeklyTemplate = "";
+    if (lastVolumeNumber > 0 && series.volumes[lastVolumeNumber]) {
+      const previousVolume = series.volumes[lastVolumeNumber];
+      volumeTemplate = previousVolume.volumeTemplate || "";
+      weeklyTemplate = previousVolume.weeklyTemplate || "";
+    }
+
+    series.volumes[newVolumeNumber] = new Volume({
+      volumeNumber: newVolumeNumber,
+      volumeTemplate: volumeTemplate,
+      weeklyTemplate: weeklyTemplate,
+    });
     series.selectedVolumeNumber = newVolumeNumber;
 
-    const volumesElement = document.getElementById("kfbc-volumes-container");
-    volumesElement.appendChild(
+    const volumesContainer = document.getElementById("kfbc-volumes-container");
+    const volumesInnerContainer = volumesContainer.firstElementChild;
+    volumesInnerContainer.appendChild(
       series.volumes[newVolumeNumber].toHtml(series, newVolumeNumber)
     );
 
@@ -270,13 +282,13 @@ class Interface {
 
   /** Hide all volumes except for the one to show. */
   static displayVolume(volumeList, series) {
-    Array.from(this.allVolumes()).forEach(element => {
-      const isSelected = volumeList.value === element.id;
+    for (const element of this.allVolumes()) {
+      const isSelected = volumeList.value === element.id.replace("kfbc-", "");
       element.style.display = isSelected ? "" : "none";
       if (isSelected) {
-        series.selectedVolumeNumber = element.id.replace("volume", "");
+        series.selectedVolumeNumber = element.id.replace("kfbc-volume", "");
       }
-    });
+    }
 
     this.showVolumeSection("volume");
   }
@@ -388,7 +400,7 @@ class Interface {
     }
 
     // Remove from the template list.
-    for (var i = 0; i < templatesList.length; i++) {
+    for (let i = 0; i < templatesList.length; i++) {
       if (templatesList.options[i].selected) {
         templatesList.remove(i);
         break;

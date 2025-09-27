@@ -11,14 +11,22 @@ class Macro {
   // TODO: Lock the guidelines sheet.
   // TODO: Support an option for whether or not to include the title row.
 
-  static copySheetsMacro(series) {
-    navigator.clipboard.writeText('');
-    ErrorMessage.clear();
+  static async copySheetsMacro(series) {
+    try {
+      // Clear clipboard first
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText("");
+      }
+      ErrorMessage.clear();
 
-    const currentVolume = series.nextVolume();
+      const currentVolume = series.nextVolume();
+      if (!currentVolume) {
+        ErrorMessage.error("No volume available for macro generation.");
+        return;
+      }
 
-    const macroSections = [
-      `var workbook = SpreadsheetApp.getActive();
+      const macroSections = [
+        `var workbook = SpreadsheetApp.getActive();
 
 // Delete existing sheets except for the first sheet
 var sheets = workbook.getSheets();
@@ -27,22 +35,43 @@ for (i = 1; i < sheets.length; i++) {
 }
 sheets[0].setName('Remove Me');`,
 
-      // Generate chapter sheets
-      ...Object.entries(currentVolume.chapters).map(([chapterKey, chapter]) => {
-        const prefix = series.chapterNumberPrefix ?? 'Chapter ';
-        const chapterNumber = prefix + chapterKey + series.chapterNumberSuffix;
-        return this.insertChapterSheet(chapter, chapterNumber, series.vocabularySheet);
-      }),
+        // Generate chapter sheets
+        ...Object.entries(currentVolume.chapters).map(([chapterKey, chapter]) => {
+          const prefix = series.chapterNumberPrefix ?? "Chapter ";
+          const chapterNumber = `${prefix}${chapterKey}${series.chapterNumberSuffix}`;
+          return this.insertChapterSheet(
+            chapter,
+            chapterNumber,
+            series.vocabularySheet
+          );
+        }),
 
-      this.insertGuidelinesSheet(),
+        this.insertGuidelinesSheet(),
 
-      `// Remove the initial sheet.
-workbook.deleteSheet(SpreadsheetApp.getActive().getSheetByName('Remove Me'));`
-    ];
+        `// Remove the initial sheet.
+workbook.deleteSheet(SpreadsheetApp.getActive().getSheetByName('Remove Me'));`,
+      ];
 
-    const macroCode = macroSections.join('\n\n');
-    navigator.clipboard.writeText(macroCode);
-    console.log(macroCode);
+      const macroCode = macroSections.join("\n\n");
+      
+      // Copy to clipboard
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(macroCode);
+      } else {
+        // Fallback for older browsers
+        const textArea = document.createElement('textarea');
+        textArea.value = macroCode;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+      }
+      
+      console.log(macroCode);
+      ErrorMessage.success("Macro copied to clipboard successfully");
+    } catch (error) {
+      ErrorMessage.handleError(error, 'Generating sheets macro');
+    }
   }
 
   static insertChapterSheet(chapter, chapterNumber, vocabularySheet) {
@@ -58,7 +87,7 @@ chapterSheet.setColumnWidth(3, 350);
 chapterSheet.setColumnWidth(4, 50);
 chapterSheet.setColumnWidth(5, 570);
 
-var currentRow = 1;`
+var currentRow = 1;`,
     ];
 
     if (vocabularySheet.showTitleRow) {
@@ -98,116 +127,122 @@ chapterSheet.getRange(currentRow, 1, chapterSheet.getMaxRows() - currentRow, 2)
     if (vocabularySheet.useBanding) {
       sections.push(this.insertBanding(firstRow - 1, firstRow));
     }
-    
-    sections.push(this.insertConditionalFormatting(firstRow, lastRow, vocabularySheet));
 
-    return sections.join('\n\n');
+    sections.push(
+      this.insertConditionalFormatting(firstRow, lastRow, vocabularySheet)
+    );
+
+    return sections.join("\n\n");
   }
 
-  static insertBanding (firstRow, lastRow) {
-    let banding = ''
+  static insertBanding(firstRow, lastRow) {
+    let banding = "";
     // TODO: Properly handle column letters.
     banding += `
 
-chapterSheet.getRange('A` + firstRow + `:E` + lastRow + `')
+chapterSheet.getRange('A${firstRow}:E${lastRow}')
   .applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY)
-`
+`;
 
-    return banding
+    return banding;
   }
 
-  static insertConditionalFormatting (firstRow, lastRow, vocabularySheet) {
-    let conditionalFormatting = ''
+  static insertConditionalFormatting(firstRow, lastRow, vocabularySheet) {
+    let conditionalFormatting = "";
     conditionalFormatting += `
 var conditionalFormatRules = chapterSheet.getConditionalFormatRules();
-`
+`;
     // TODO: Allow selecting which conditional formatting to use.
-    if (vocabularySheet.colorUnsureUnknown) { // use unknown and unsure row colors
-      conditionalFormatting += Macro.insertUnsureAndUnknownConditionalFormatting(firstRow, lastRow)
+    if (vocabularySheet.colorUnsureUnknown) {
+      // use unknown and unsure row colors
+      conditionalFormatting +=
+        Macro.insertUnsureAndUnknownConditionalFormatting(firstRow, lastRow);
     }
-    if (vocabularySheet.colorPageNumbers) { // use pastel page numbers
-      conditionalFormatting += Macro.insertPastelPageNumbersConditionalFormatting(firstRow, lastRow)
+    if (vocabularySheet.colorPageNumbers) {
+      // use pastel page numbers
+      conditionalFormatting +=
+        Macro.insertPastelPageNumbersConditionalFormatting(firstRow, lastRow);
     }
     conditionalFormatting += `
 chapterSheet.setConditionalFormatRules(conditionalFormatRules);
-`
+`;
 
-    return conditionalFormatting
+    return conditionalFormatting;
   }
 
-  static insertUnsureAndUnknownConditionalFormatting (firstRow, lastRow) {
-  // TODO: Find a better way to handle column letters.
-    let kanjiColumn = 'A'
-    let kanaColumn = 'B'
-    let englishColumn = 'C'
-    let pageColumn = 'D'
-    let notesColumn = 'E'
+  static insertUnsureAndUnknownConditionalFormatting(firstRow, lastRow) {
+    // TODO: Find a better way to handle column letters.
+    let kanjiColumn = "A";
+    let kanaColumn = "B";
+    let englishColumn = "C";
+    let pageColumn = "D";
+    let notesColumn = "E";
 
     return `
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('` + kanjiColumn + firstRow + `:` + notesColumn + lastRow + `')])
-  .whenFormulaSatisfied('=AND(ISTEXT($` + kanaColumn + firstRow + `),ISBLANK($` + englishColumn + firstRow + `),ISNUMBER($` + pageColumn + firstRow + `))')
+  .setRanges([chapterSheet.getRange('${kanjiColumn}${firstRow}:${notesColumn}${lastRow}')])
+  .whenFormulaSatisfied('=AND(ISTEXT($${kanaColumn}${firstRow}),ISBLANK($${englishColumn}${firstRow}),ISNUMBER($${pageColumn}${firstRow}))')
   .setBackground('#E06666')
   .build());
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('` + kanjiColumn + firstRow + `:` + notesColumn + lastRow + `')])
-  .whenFormulaSatisfied('=SEARCH("unsure",$` + notesColumn + firstRow + `,1)')
+  .setRanges([chapterSheet.getRange('${kanjiColumn}${firstRow}:${notesColumn}${lastRow}')])
+  .whenFormulaSatisfied('=SEARCH("unsure",$${notesColumn}${firstRow},1)')
   .setBackground('#FFD966')
   .build());
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('` + kanjiColumn + firstRow + `:` + notesColumn + lastRow + `')])
-  .whenFormulaSatisfied('=AND(ISTEXT($` + kanjiColumn + firstRow + `),ISBLANK($` + kanaColumn + firstRow + `),ISNUMBER($` + pageColumn + firstRow + `))')
+  .setRanges([chapterSheet.getRange('${kanjiColumn}${firstRow}:${notesColumn}${lastRow}')])
+  .whenFormulaSatisfied('=AND(ISTEXT($${kanjiColumn}${firstRow}),ISBLANK($${kanaColumn}${firstRow}),ISNUMBER($${pageColumn}${firstRow}))')
   .setBackground('#E06666')
   .build());
-`
+`;
   }
 
-  static insertPastelPageNumbersConditionalFormatting (firstRow, lastRow) {
+  static insertPastelPageNumbersConditionalFormatting(firstRow, lastRow) {
     return `
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
   .whenCellEmpty()
   .build());
 
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
-  .whenFormulaSatisfied('=MOD(count(unique($D$` + firstRow + `:D` + firstRow + `)),6)=1')
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
+  .whenFormulaSatisfied('=MOD(count(unique($D$${firstRow}:D${firstRow})),6)=1')
   .setBackground('#F4CCCC')
   .build());
 
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
-  .whenFormulaSatisfied('=MOD(count(unique($D$` + firstRow + `:D` + firstRow + `)),6)=2')
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
+  .whenFormulaSatisfied('=MOD(count(unique($D$${firstRow}:D${firstRow})),6)=2')
   .setBackground('#FCE5CD')
   .build());
 
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
-  .whenFormulaSatisfied('=MOD(count(unique($D$` + firstRow + `:D` + firstRow + `)),6)=3')
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
+  .whenFormulaSatisfied('=MOD(count(unique($D$${firstRow}:D${firstRow})),6)=3')
   .setBackground('#FFF2CC')
   .build());
 
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
-  .whenFormulaSatisfied('=MOD(count(unique($D$` + firstRow + `:D` + firstRow + `)),6)=4')
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
+  .whenFormulaSatisfied('=MOD(count(unique($D$${firstRow}:D${firstRow})),6)=4')
   .setBackground('#D9EAD3')
   .build());
 
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
-  .whenFormulaSatisfied('=MOD(count(unique($D$` + firstRow + `:D` + firstRow + `)),6)=5')
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
+  .whenFormulaSatisfied('=MOD(count(unique($D$${firstRow}:D${firstRow})),6)=5')
   .setBackground('#D0E0E3')
   .build());
 
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
-  .whenFormulaSatisfied('=MOD(count(unique($D$` + firstRow + `:D` + firstRow + `)),6)=0')
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
+  .whenFormulaSatisfied('=MOD(count(unique($D$${firstRow}:D${firstRow})),6)=0')
   .setBackground('#D9D2E9')
   .build());
-`
+`;
   }
 
-  static insertGuidelinesSheet () {
+  static insertGuidelinesSheet() {
     let guidelinesSheetMacroCode = `
 // Create the guidelines sheet.
 guidelinesSheet = workbook.insertSheet('Guidelines', 1);
@@ -268,8 +303,8 @@ guidelinesSheet.getRange(11, 1).setRichTextValue(SpreadsheetApp.newRichTextValue
 var protection = guidelinesSheet
   .protect()
   .setDescription('Guidelines');
-`
+`;
 
-    return guidelinesSheetMacroCode
+    return guidelinesSheetMacroCode;
   }
 }

@@ -3,6 +3,7 @@
 <head>
 <title>WaniKani Book Club Manager version 0.4.1</title>
 <meta charset="UTF-8">
+<link rel="stylesheet" href="styles/wanikani.css">
 <link rel="stylesheet" href="styles/styles.css">
 <link rel="stylesheet" href="styles/grid.css">
 <link rel="stylesheet" href="styles/modal.css">
@@ -64,7 +65,7 @@
 <script src="scripts/load%20file.js"></script>
 
 <script>
-var series = new Series('')
+let series = new Series('')
 
 document.getElementById('kfbc-save-storage').onclick = function() { series.save() }
 document.getElementById('kfbc-delete-storage').onclick = function() { series.deleteFromStorage(true) }
@@ -80,7 +81,7 @@ Interface.showBookList()
 // Load an empty book club.
 loadFromFileText('{}')
 
-// Initialize table and form navigation after page load
+// Initialize table navigation after page load
 setTimeout(() => {
   TableNavigator.enableAllNavigation();
 }, 100);
