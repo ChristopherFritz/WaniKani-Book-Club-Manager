@@ -9,12 +9,12 @@
     padding-top: 150px;
 }
 
-#kfbc-modal-blocker.open {
+#kfbc-modal-blocker.kfbc-open {
     top: 0;
     opacity: 1;
 }
 
-.kfbc-modal {
+.modal {
     background: #FFF;
     position: relative;
     overflow: hidden;

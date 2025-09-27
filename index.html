@@ -49,6 +49,9 @@
 
 <script src="scripts/common.js"></script>
 
+<script src="scripts/Validators.js"></script>
+<script src="scripts/ValidationHelper.js"></script>
+<script src="scripts/TableNavigator.js"></script>
 <script src="scripts/Chapter.js"></script>
 <script src="scripts/ErrorMessage.js"></script>
 <script src="scripts/Interface.js"></script>
@@ -76,6 +79,11 @@ Interface.showBookList()
 
 // Load an empty book club.
 loadFromFileText('{}')
+
+// Initialize table and form navigation after page load
+setTimeout(() => {
+  TableNavigator.enableAllNavigation();
+}, 100);
 </script>
 
 </select>

@@ -14,233 +14,230 @@
 
 // Ensure there is file API support.
 if (!window.File || !window.FileReader || !window.FileList || !window.Blob) {
-  ErrorMessage.set('File APIs are not fully supported.')
+  ErrorMessage.set("File APIs are not fully supported.");
 }
 
-let dropZone = document.getElementsByTagName('body')[0]
+let dropZone = document.getElementsByTagName("body")[0];
 
 // Show copy icon when dragging over.
-dropZone.addEventListener('dragover', (e) => {
-  e.stopPropagation()
-  e.preventDefault()
-  e.dataTransfer.dropEffect = 'copy'
-})
+dropZone.addEventListener("dragover", (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "copy";
+});
 
 // Get the file data on drop.
-dropZone.addEventListener('drop', (e) => {
-  ErrorMessage.clear()
+dropZone.addEventListener("drop", (e) => {
+  ErrorMessage.clear();
 
-  e.stopPropagation()
-  e.preventDefault()
+  e.stopPropagation();
+  e.preventDefault();
 
   if (e.dataTransfer.files.length !== 1) {
-    ErrorMessage.set('Please drag only one file.')
-    return
+    ErrorMessage.set("Please drag only one file.");
+    return;
   }
 
   // Get first dragged file.
-  let file = e.dataTransfer.files[0]
+  let file = e.dataTransfer.files[0];
 
-  if (!file.type.match('application/json')) {
-    ErrorMessage.set('Please drag a JSON file.')
-    return
+  if (!file.type.match("application/json")) {
+    ErrorMessage.set("Please drag a JSON file.");
+    return;
   }
 
-  let reader = new FileReader()
+  let reader = new FileReader();
 
   reader.onload = function (e2) {
-    loadFromFileText(e2.target.result)
-    const bookList = document.getElementById('kfbc-book-list')
-    bookList.selectedIndex = 0
-  }
+    loadFromFileText(e2.target.result);
+    const bookList = document.getElementById("kfbc-book-list");
+    bookList.selectedIndex = 0;
+  };
 
-  reader.readAsText(file)
-})
+  reader.readAsText(file);
+});
 
-function loadFromStorage (title) {
-  const fileText = localStorage.getItem(`${storagePrefix}${title}`)
+function loadFromStorage(title) {
+  const fileText = localStorage.getItem(`${storagePrefix}${title}`);
 
   if (fileText == null) {
-    loadFromFileText('{}')
-    return
+    loadFromFileText("{}");
+    return;
   }
 
   // eslint-disable-next-line no-global-assign, no-native-reassign
-  series = Series.load(title)
-  const currentVolume = series.currentVolume()
+  series = Series.load(title);
+  const currentVolume = series.currentVolume();
   // eslint-disable-next-line no-global-assign, no-native-reassign
   if (currentVolume !== null) {
-    series.selectedVolumeNumber = currentVolume.volumeNumber
+    series.selectedVolumeNumber = currentVolume.volumeNumber;
   }
 
-  const targetDiv = document.getElementById('kfbc-content')
-  targetDiv.replaceWith(series.toHtml(series))
+  const targetDiv = document.getElementById("kfbc-content");
+  targetDiv.replaceWith(series.toHtml(series));
 
-  Interface.refreshButtons()
+  Interface.refreshButtons();
+
+  // Initialize table and form navigation after loading
+  setTimeout(() => {
+    TableNavigator.enableAllNavigation();
+  }, 0);
 }
 
-function loadFromFileText (text) {
+function loadFromFileText(text) {
   // eslint-disable-next-line no-global-assign, no-native-reassign
-  series = Series.fromJson(JSON.parse(text))
+  series = Series.fromJson(JSON.parse(text));
 
-  const targetDiv = document.getElementById('kfbc-content')
-  targetDiv.replaceWith(series.toHtml(series))
+  const targetDiv = document.getElementById("kfbc-content");
+  targetDiv.replaceWith(series.toHtml(series));
 
-  document.getElementById('kfbc-content').style.removeProperty('display')
+  document.getElementById("kfbc-content").style.removeProperty("display");
 
-  Interface.showSeriesSection('series')
-  Interface.refreshButtons()
+  Interface.showSeriesSection("series");
+  Interface.refreshButtons();
+
+  // Initialize table and form navigation after loading
+  setTimeout(() => {
+    TableNavigator.enableAllNavigation();
+  }, 0);
 }
 
-function addTemplateListItem (templateName, selectItem) {
-  const templatesList = document.getElementById('kfbc-templates-list')
+function addTemplateListItem(templateName, selectItem) {
+  const templatesList = document.getElementById("kfbc-templates-list");
 
-  const templateListItem = document.createElement('option')
+  const templateListItem = document.createElement("option");
 
   if (selectItem) {
-    templateListItem.selected = true
+    templateListItem.selected = true;
   }
 
-  templateListItem.textContent = templateName
-  templateListItem.value = templateName.replaceAll(' ', '')
-  templatesList.appendChild(templateListItem)
+  templateListItem.textContent = templateName;
+  templateListItem.value = templateName.replaceAll(" ", "");
+  templatesList.appendChild(templateListItem);
 }
 
-function addTemplateTable (templateName, templateText, isFirstTemplate) {
-  series.templates[templateName] = templateText
-  const templateTables = document.getElementById('kfbc-template-tables')
-  templateTables.appendChild(Template.toHtml(templateName, templateText, true, series))
+function addTemplateTable(templateName, templateText, isFirstTemplate) {
+  series.templates[templateName] = templateText;
+  const templateTables = document.getElementById("kfbc-template-tables");
+  templateTables.appendChild(
+    Template.toHtml(templateName, templateText, true, series)
+  );
 }
 
 // Hide all templates except for the one to show.
-function displayTemplate (templateList) {
-  const templates = document.getElementsByClassName('kfbc-template-table')
+function displayTemplate(templateList) {
+  const templates = document.getElementsByClassName("kfbc-template-table");
   Array.from(templates).forEach(function (element) {
     if (`kfbc-template-${templateList.value}` === element.id) {
-      element.style.removeProperty('display')
+      element.style.removeProperty("display");
     } else {
-      element.style.display = 'none'
+      element.style.display = "none";
     }
-  })
+  });
 }
 
-function addVolumeToList (volumesList, volumeNumber, selectVolume) {
-  const volumeListItem = document.createElement('option')
+function addVolumeToList(volumesList, volumeNumber, selectVolume) {
+  const volumeListItem = document.createElement("option");
 
   if (selectVolume) {
-    volumeListItem.selected = true
+    volumeListItem.selected = true;
   }
 
-  volumeListItem.textContent = `Volume ${volumeNumber}`
-  volumeListItem.value = `volume${volumeNumber}`
-  volumesList.appendChild(volumeListItem)
+  volumeListItem.textContent = `Volume ${volumeNumber}`;
+  volumeListItem.value = `volume${volumeNumber}`;
+  volumesList.appendChild(volumeListItem);
 }
 
-function addLink (address, volumeContainer) {
-  if (undefined === volumeContainer) {
-    volumeContainer = Interface.currentVolume()
-  }
+function addLink(address, volumeContainer) {
+  volumeContainer = volumeContainer || Interface.currentVolume();
 
-  const tableBodyElement = volumeContainer.querySelector('div[name="kfbc-links"]>table[name="kfbc-links"]>tbody')
+  const tableBodyElement = volumeContainer.querySelector(
+    'div[name="kfbc-links"]>table[name="kfbc-links"]>tbody'
+  );
 
-  const url = new URL(address)
-
-  let sitename = `Unknown (${url.hostname})`
-  let tokens = {}
-  // TODO: Move these to a JSON file?  This can allow for multiple token checks, such as for Amazon physical versus digital.
-  switch (url.hostname) {
-    case 'www.amazon.co.jp':
-      sitename = 'Amazon'
-      tokens = {
-        'Purchase Physical': /\/dp\/([0-9][^/]*)/,
-        'Purchase Digital': /\/dp\/([A-z][^/]*)/
+  const url = new URL(address);
+  
+  const siteConfigs = {
+    "www.amazon.co.jp": {
+      name: "Amazon",
+      tokens: {
+        "Purchase Physical": /\/dp\/([0-9][^/]*)/,
+        "Purchase Digital": /\/dp\/([A-z][^/]*)/
       }
-      // TODO: Determine if physical or digital.
-      break
-    case 'bookwalker.jp':
-      sitename = 'Book Walker'
-      tokens = {'Purchase Digital': /\/([^/]*)/}
-      break
-    case 'www.cdjapan.co.jp':
-      sitename = 'CD Japan'
-      tokens = {'Purchase Physical': /\/product\/([^/]*)/}
-      break
-    case 'www.kobo.com':
-      sitename = 'Kobo'
-      tokens = {'Purchase Digital': /\/ebook\/([^/]*)/}
-      break
-    case 'books.rakuten.co.jp':
-      sitename = 'Rakuten'
-      tokens = {
-        'Purchase Physical': /\/rb\/([^/]*)/,
-        'Purchase Digital': /\/rk\/([^/]*)/
+    },
+    "bookwalker.jp": {
+      name: "Book Walker", 
+      tokens: { "Purchase Digital": /\/([^/]*)/ }
+    },
+    "www.cdjapan.co.jp": {
+      name: "CD Japan",
+      tokens: { "Purchase Physical": /\/product\/([^/]*)/ }
+    },
+    "www.kobo.com": {
+      name: "Kobo",
+      tokens: { "Purchase Digital": /\/ebook\/([^/]*)/ }
+    },
+    "books.rakuten.co.jp": {
+      name: "Rakuten",
+      tokens: {
+        "Purchase Physical": /\/rb\/([^/]*)/,
+        "Purchase Digital": /\/rk\/([^/]*)/
       }
-      break
-    case 'comic.pixiv.net':
-      sitename = 'Pixiv'
-      tokens = {'Purchase Digital': /\/store\/variants\/([^/]*)/}
-      break
-    case 'ebookjapan.yahoo.co.jp':
-      sitename = 'Yahoo'
-      tokens = {'Purchase Physical': /\/books\/([^/]*\/[^/]*)/}
-      break
-    case 'learnnatively.com':
-      sitename = 'Natively'
-      tokens = {
-        'Book': /\/book\/([^/]*)/,
-        'Series': /\/series\/([^/]*)/
-      }
-      break
-  }
-
-  const rowElement = document.createElement('tr')
-
-  const linkCellElement = document.createElement('td')
-  linkCellElement.classList.add('kfbc-favicon')
-  linkCellElement.classList.add(`kfbc-${sitename.toLowerCase().replace(' ', '-')}`)
-
-  const linkElement = document.createElement('a')
-  linkElement.href = address
-  linkElement.textContent = `${sitename}`
-  linkCellElement.appendChild(linkElement)
-  rowElement.appendChild(linkCellElement)
-
-  // Seek a matching token.
-  let tokenType = 'Unknown'
-  if (undefined !== tokens) {
-    for (let token in tokens) {
-      const match = url.pathname.match(tokens[token])
-
-      if (match === null || match.length === 0) {
-        continue
-      }
-
-      // A match was found.
-      tokenType = token
-      break
+    },
+    "comic.pixiv.net": {
+      name: "Pixiv",
+      tokens: { "Purchase Digital": /\/store\/variants\/([^/]*)/ }
+    },
+    "ebookjapan.yahoo.co.jp": {
+      name: "Yahoo",
+      tokens: { "Purchase Physical": /\/books\/([^/]*\/[^/]*)/ }
+    },
+    "learnnatively.com": {
+      name: "Natively",
+      tokens: { Book: /\/book\/([^/]*)/, Series: /\/series\/([^/]*)/ }
     }
-  }
+  };
 
-  const typeCellElement = document.createElement('td')
-  typeCellElement.textContent = tokenType
-  rowElement.appendChild(typeCellElement)
+  const siteConfig = siteConfigs[url.hostname] || { name: `Unknown (${url.hostname})`, tokens: {} };
+  
+  // Find matching token type
+  const tokenType = Object.entries(siteConfig.tokens)
+    .find(([, pattern]) => url.pathname.match(pattern))?.[0] || "Unknown";
 
-  // TODO: There should also be a field to enter in what text should be shown.  This is useful for when there are
-  // multiple releases (such as b&w vs color).
+  const rowElement = document.createElement("tr");
+  
+  // Link cell
+  const linkCell = Object.assign(document.createElement("td"), {
+    className: `kfbc-favicon kfbc-${siteConfig.name.toLowerCase().replace(" ", "-")}`
+  });
+  
+  const linkElement = Object.assign(document.createElement("a"), {
+    href: address,
+    textContent: siteConfig.name
+  });
+  
+  linkCell.appendChild(linkElement);
+  
+  // Type cell
+  const typeCell = Object.assign(document.createElement("td"), {
+    textContent: tokenType
+  });
+  
+  // Remove cell
+  const removeCell = document.createElement("td");
+  const removeSpan = Object.assign(document.createElement("span"), {
+    className: "kfbc-clickable",
+    textContent: "➖",
+    onclick: () => Interface.removeVolumeLink(removeSpan)
+  });
+  removeCell.appendChild(removeSpan);
 
-  const removeItemCellElement = document.createElement('td')
-  const removeItem = document.createElement('span')
-  removeItem.classList.add('kfbc-clickable')
-  removeItem.textContent = '➖'
-  removeItem.onclick = function () { Interface.removeVolumeLink(this) }
-  removeItemCellElement.appendChild(removeItem)
-  rowElement.appendChild(removeItemCellElement)
-
-  tableBodyElement.appendChild(rowElement)
+  rowElement.append(linkCell, typeCell, removeCell);
+  tableBodyElement.appendChild(rowElement);
 }
 
-function loadLinks (links, volumeContainer) {
-  return
+function loadLinks(links, volumeContainer) {
+  return;
 
   // const linksList = addLinksList(volumeContainer).firstChild
 
@@ -248,4 +245,3 @@ function loadLinks (links, volumeContainer) {
   // addLink(address, volumeContainer)
   // }
 }
-

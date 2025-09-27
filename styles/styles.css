@@ -1,91 +1,209 @@
 body#kfbc-form {
-    height: 100vh;
+  height: 100vh;
 }
 
 #kfbc-form select {
-    height: 1.5em;
+  height: 1.5em;
 }
 #kfbc-form button {
-    height: 1.7em;
+  height: 1.7em;
 }
 #kfbc-form #kfbc-series-buttons button + button,
 #kfbc-form #kfbc-volume-buttons button + button,
-#kfbc-form #kfbc-add-new-template-container button{
-    margin-left: 4px;
+#kfbc-form #kfbc-add-new-template-container button {
+  margin-left: 4px;
 }
 
 #kfbc-form #kfbc-layout {
-    display: grid;
-    grid-template-columns: min-content auto;
-    grid-template-rows: min-content auto;
-    grid-column-gap: 0px;
-    grid-row-gap: 0px;
+  display: grid;
+  grid-template-columns: min-content auto;
+  grid-template-rows: min-content auto;
+  grid-column-gap: 0px;
+  grid-row-gap: 0px;
 }
-#kfbc-form #kfbc-target { grid-area: 1 / 1 / 2 / 2; }
-#kfbc-form #kfbc-buttons { grid-area: 2 / 1 / 3 / 2; }
-#kfbc-form #kfbc-content { grid-area: 1 / 2 / 4 / 3; padding-left: 15px; }
+#kfbc-form #kfbc-target {
+  grid-area: 1 / 1 / 2 / 2;
+}
+#kfbc-form #kfbc-buttons {
+  grid-area: 2 / 1 / 3 / 2;
+}
+#kfbc-form #kfbc-content {
+  grid-area: 1 / 2 / 4 / 3;
+  padding-left: 15px;
+}
 
-#kfbc-form #kfbc-buttons button, select.menu { height: 2em; width: 100%; margin-bottom: 5px; }
+#kfbc-form #kfbc-buttons button {
+  height: 2em;
+  width: 100%;
+  margin-bottom: 5px;
+}
 
-#kfbc-form #kfbc-volumes { margin-top: 1em; }
+#kfbc-form #kfbc-volumes {
+  margin-top: 1em;
+}
 #kfbc-form #kfbc-volumes-list {
-    min-width: 100px;
+  min-width: 100px;
 }
-#kfbc-form #kfbc-add-new-volume { margin-bottom: 4px; }
+#kfbc-form #kfbc-add-new-volume {
+  margin-bottom: 4px;
+}
 
-#kfbc-form #kfbc-templates { margin-top: 1em; }
-#kfbc-form #kfbc-template-tables { padding: 0 10px; }
-#kfbc-form #kfbc-add-new-template-container { margin-bottom: 3px; }
-#kfbc-form #kfbc-templates td { vertical-align: top; }
-#kfbc-form #kfbc-template-volume-thread textarea { height: 300px; width: 600px; }
-
-#kfbc-form #kfbc-templateslist li:hover,
+#kfbc-form #kfbc-templates {
+  margin-top: 1em;
+}
+#kfbc-form #kfbc-template-tables {
+  padding: 0 10px;
+}
+#kfbc-form #kfbc-add-new-template-container {
+  margin-bottom: 3px;
+}
+#kfbc-form #kfbc-templates td {
+  vertical-align: top;
+}
+#kfbc-form
 #kfbc-form summary:hover,
-#kfbc-form .kfbc-clickable { cursor: pointer; }
+#kfbc-form .kfbc-clickable {
+  cursor: pointer;
+}
 
-#kfbc-form label:after { content: ":"; }
-#kfbc-form #kfbc-vocabulary label:after { content: ""; }
+#kfbc-form label:after {
+  content: ":";
+}
+#kfbc-form #kfbc-vocabulary label:after {
+  content: "";
+}
 
 /* Website icons */
 
 #kfbc-form .kfbc-favicon {
-    background-size: 16px;
-    background-repeat: no-repeat;
-    background-position: left;
-    min-height: 16px;
-    padding-left: 20px;
+  background-size: 16px;
+  background-repeat: no-repeat;
+  background-position: left;
+  min-height: 16px;
+  padding-left: 20px;
 }
 
-#kfbc-form .kfbc-favicon.kfbc-amazon { background-image: url("https://www.amazon.com/favicon.ico"); }
-#kfbc-form .kfbc-favicon.kfbc-book-walker { background-image: url("https://bookwalker.jp/favicon.ico"); }
-#kfbc-form .kfbc-favicon.kfbc-cd-japan { background-image: url("https://www.cdjapan.co.jp/favicon.ico"); }
-#kfbc-form .kfbc-favicon.kobo, .kfbc-favicon.kfbc-rakuten { background-image: url("https://www.rakuten.com/favicon.ico"); }
-#kfbc-form .kfbc-favicon.kfbc-natively { background-image: url("https://d1sbtzet6n43nd.cloudfront.net/favicon_io/favicon-32x32.35341b5780fe.png"); }
-#kfbc-form .kfbc-favicon.kfbc-pixiv { background-image: url("https://www.pixiv.net/favicon.ico"); }
-#kfbc-form .kfbc-favicon.kfbc-yahoo { background-image: url("https://www.yahoo.co.jp/favicon.ico"); }
+#kfbc-form .kfbc-favicon.kfbc-amazon {
+  background-image: url("https://www.amazon.com/favicon.ico");
+}
+#kfbc-form .kfbc-favicon.kfbc-book-walker {
+  background-image: url("https://bookwalker.jp/favicon.ico");
+}
+#kfbc-form .kfbc-favicon.kfbc-cd-japan {
+  background-image: url("https://www.cdjapan.co.jp/favicon.ico");
+}
+#kfbc-form .kfbc-favicon.kobo,
+.kfbc-favicon.kfbc-rakuten {
+  background-image: url("https://www.rakuten.com/favicon.ico");
+}
+#kfbc-form .kfbc-favicon.kfbc-natively {
+  background-image: url("https://d1sbtzet6n43nd.cloudfront.net/favicon_io/favicon-32x32.35341b5780fe.png");
+}
+#kfbc-form .kfbc-favicon.kfbc-pixiv {
+  background-image: url("https://www.pixiv.net/favicon.ico");
+}
+#kfbc-form .kfbc-favicon.kfbc-yahoo {
+  background-image: url("https://www.yahoo.co.jp/favicon.ico");
+}
 
 #kfbc-form #kfbc-show-volume-links {
-    display: none;
+  display: none;
 }
 
 #kfbc-form #kfbc-book-list {
-    width: auto;
-    min-width: 220px;
+  width: auto;
+  min-width: 220px;
 }
 
 textarea[name="kfbc-template-markdown"] {
-    width: 100%;
+  width: 100%;
 }
 
 #kfbc-form table[name="kfbc-chapters"] td:nth-child(3) {
-    text-align: center;
+  text-align: center;
+}
+
+/* Validation error styles */
+#kfbc-form .kfbc-input-error {
+  border-color: #dc3545 !important;
+  background-color: var(--d-button-default-bg-color) !important;
+  box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.25);
+}
+
+#kfbc-form .kfbc-error-message {
+  display: block;
+  color: #dc3545;
+  font-size: 0.875em;
+  margin-top: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+#kfbc-form .kfbc-input-success {
+  border-color: #28a745 !important;
+  background-color: var(--d-button-default-bg-color);
+}
+
+/* Table navigation styles */
+#kfbc-form input:focus {
+  border-color: #007bff;
+  box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+  background-color: var(--d-button-default-bg-color) !important;
+  outline: none;
+}
+
+#kfbc-form table input {
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out,
+    background-color 0.15s ease-in-out;
+}
+
+/* Enhanced table navigation indication */
+#kfbc-form table.kfbc-navigation-enabled {
+  position: relative;
+}
+
+#kfbc-form table.kfbc-navigation-enabled::before {
+  content: "⬆️⬇️ Use arrow keys to navigate";
+  position: absolute;
+  top: -1.5em;
+  right: 0;
+  font-size: 0.75em;
+  color: #666;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+#kfbc-form table.kfbc-navigation-enabled:hover::before {
+  opacity: 1;
+}
+
+/* Form navigation styles */
+#kfbc-form input[data-form-nav-enabled]:focus {
+  border-color: #007bff;
+  box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+  background-color: var(--d-button-default-bg-color) !important;
+}
+
+/* Form navigation hint */
+#kfbc-form #kfbc-content:hover::after {
+  content: "⬆️⬇️ Use arrow keys to navigate between fields";
+  position: fixed;
+  bottom: 10px;
+  right: 10px;
+  font-size: 0.75em;
+  color: #666;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 4px 8px;
+  border-radius: 4px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  z-index: 1000;
+  pointer-events: none;
 }
 
 /* Discourse/WaniKani-specific styles */
 #kfbc-form {
-    background-color: var(--blend-primary-secondary-5);
-    border: thin solid var(--primary-300);
-    border-left-width: 5px;
-    padding: 5px 18px;
-    margin-bottom: 14px;
+  background-color: var(--blend-primary-secondary-5);
+  border: thin solid var(--primary-300);
+  border-left-width: 5px;
+  padding: 5px 18px;
+  margin-bottom: 14px;
 }

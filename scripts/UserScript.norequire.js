@@ -23,10 +23,14 @@
 
 GM_addStyle(`^styles.css^`)
 GM_addStyle(`^grid.css^`)
+GM_addStyle(`^modal.css^`)
 
 %Series.js%
 let series = new Series('')
 %common.js%
+%Validators.js%
+%ValidationHelper.js%
+%TableNavigator.js%
 %Interface.js%
 %Chapter.js%
 %ErrorMessage.js%

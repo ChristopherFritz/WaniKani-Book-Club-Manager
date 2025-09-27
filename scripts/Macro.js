@@ -11,116 +11,97 @@ class Macro {
   // TODO: Lock the guidelines sheet.
   // TODO: Support an option for whether or not to include the title row.
 
-  static copySheetsMacro (series) {
-    navigator.clipboard.writeText('')
-    ErrorMessage.clear()
+  static copySheetsMacro(series) {
+    navigator.clipboard.writeText('');
+    ErrorMessage.clear();
 
-    // Create a new Google Sheet document.
-    // Select the "Extentions" menu, then the "Apps Scripts" submenu.
-    // This should open a new tab, showing an untitled project in Apps Scripts.
-    // There should be a function named myFunction() already created.
-    // Paste the copied text into this function.
-    // Click on "Run" button.  You will need to give the Apps Script access to the Sheets document.
+    const currentVolume = series.nextVolume();
 
-    const currentVolume = series.nextVolume()
+    const macroSections = [
+      `var workbook = SpreadsheetApp.getActive();
 
-    let macroCode = ''
-
-    macroCode += `
-var workbook = SpreadsheetApp.getActive();
-
-// Delete existing sheets except for the first sheet.  This normally isn't needed, but can be useful when rerunning the script on the same Sheets document after modifying book club values.
+// Delete existing sheets except for the first sheet
 var sheets = workbook.getSheets();
 for (i = 1; i < sheets.length; i++) {
   workbook.deleteSheet(sheets[i]);
 }
-sheets[0].setName('Remove Me');
-`
+sheets[0].setName('Remove Me');`,
 
-    // For now, assume we're going with one spreadsheet per chapter.  Missing support: Weekly where multiple chapters are on one sheet, and weekly where split chapters put one chapter across multiple sheets.
+      // Generate chapter sheets
+      ...Object.entries(currentVolume.chapters).map(([chapterKey, chapter]) => {
+        const prefix = series.chapterNumberPrefix ?? 'Chapter ';
+        const chapterNumber = prefix + chapterKey + series.chapterNumberSuffix;
+        return this.insertChapterSheet(chapter, chapterNumber, series.vocabularySheet);
+      }),
 
-    for (const chapterKey in currentVolume.chapters) {
-      const chapter = currentVolume.chapters[chapterKey]
-      const chapterNumber = ((series.chapterNumberPrefix == null) ? 'Chapter ' : series.chapterNumberPrefix) + chapterKey + series.chapterNumberSuffix
-      macroCode += Macro.insertChapterSheet(chapter, chapterNumber, series.vocabularySheet)
-    }
+      this.insertGuidelinesSheet(),
 
-    macroCode += Macro.insertGuidelinesSheet()
+      `// Remove the initial sheet.
+workbook.deleteSheet(SpreadsheetApp.getActive().getSheetByName('Remove Me'));`
+    ];
 
-    macroCode += `
-// Remove the initial sheet.
-workbook.deleteSheet(SpreadsheetApp.getActive().getSheetByName('Remove Me'));
-`
-
-    navigator.clipboard.writeText(macroCode)
-    console.log(macroCode)
+    const macroCode = macroSections.join('\n\n');
+    navigator.clipboard.writeText(macroCode);
+    console.log(macroCode);
   }
 
-  static insertChapterSheet (chapter, chapterNumber, vocabularySheet) {
-    let chapterSheetMacroCode = ''
+  static insertChapterSheet(chapter, chapterNumber, vocabularySheet) {
+    const escapedTitle = chapter.title.replaceAll("'", "\\'");
+    const sections = [
+      `chapterSheet = workbook.insertSheet('${chapterNumber}');
 
-    chapterSheetMacroCode += `
-chapterSheet = workbook.insertSheet('` + chapterNumber + `');
-
-// Remove excess colums.
+// Remove excess columns and set widths
 chapterSheet.deleteColumns(6, 21);
-
-// Set the widths of columns.
 chapterSheet.setColumnWidth(1, 120);
 chapterSheet.setColumnWidth(2, 150);
 chapterSheet.setColumnWidth(3, 350);
 chapterSheet.setColumnWidth(4, 50);
 chapterSheet.setColumnWidth(5, 570);
 
-var currentRow = 1;
-`
+var currentRow = 1;`
+    ];
 
     if (vocabularySheet.showTitleRow) {
-      chapterSheetMacroCode += `
-// This format uses a header row with the chapter's number and title.
+      sections.push(`// Header row with chapter number and title
 chapterSheet.getRange('A1:E1').mergeAcross();
 chapterSheet.setRowHeight(1, 40);
-// TODO: Test if this is working when there is an apostrophe in the title.
 chapterSheet.getRange(1, 1)
-  .setValue('　${chapterNumber} ${chapter.title.replaceAll("'", "\\\'")}')
+  .setValue('　${chapterNumber} ${escapedTitle}')
   .setFontSize(18)
   .setFontWeight("bold")
   .setVerticalAlignment('middle');
-currentRow++;
-`
+currentRow++;`);
     }
 
-    chapterSheetMacroCode += `
-// Freeze header.
+    sections.push(`// Freeze header and populate values
 chapterSheet.setFrozenRows(currentRow);
 
-// Populate header row values.
-chapterSheet.getRange(currentRow, 1).setValue('Vocab (Kanji)');
-chapterSheet.getRange(currentRow, 2).setValue('Vocab (Kana)');
-chapterSheet.getRange(currentRow, 3).setValue('Meaning');
-chapterSheet.getRange(currentRow, 4).setValue('Page #');
-chapterSheet.getRange(currentRow, 5).setValue('Notes');
+const headers = ['Vocab (Kanji)', 'Vocab (Kana)', 'Meaning', 'Page #', 'Notes'];
+headers.forEach((header, i) => {
+  chapterSheet.getRange(currentRow, i + 1).setValue(header);
+});
 
-// Format header row.
+// Format header row
 chapterSheet.getRange(currentRow, 1, 1, 5)
   .setBorder(true, true, true, true, true, true, '#000000', SpreadsheetApp.BorderStyle.SOLID)
   .setFontWeight("bold")
   .setHorizontalAlignment('center');
 
-// Set font defaults.
+// Set font defaults
 chapterSheet.getRange(currentRow, 1, chapterSheet.getMaxRows() - currentRow, 2)
   .setFontSize(12)
-  .setFontFamily('Zen Kaku Gothic New');
-`
+  .setFontFamily('Zen Kaku Gothic New');`);
 
-    const firstRow = vocabularySheet.showTitleRow ? 3 : 2
-    let lastRow = 1000
+    const firstRow = vocabularySheet.showTitleRow ? 3 : 2;
+    const lastRow = 1000;
+
     if (vocabularySheet.useBanding) {
-      chapterSheetMacroCode += Macro.insertBanding(firstRow - 1, firstRow)
+      sections.push(this.insertBanding(firstRow - 1, firstRow));
     }
-    chapterSheetMacroCode += Macro.insertConditionalFormatting(firstRow, lastRow, vocabularySheet)
+    
+    sections.push(this.insertConditionalFormatting(firstRow, lastRow, vocabularySheet));
 
-    return chapterSheetMacroCode
+    return sections.join('\n\n');
   }
 
   static insertBanding (firstRow, lastRow) {

@@ -47,7 +47,7 @@
 #kfbc-form .kfbc-volume-container>div[name="kfbc-volume"] input {
     width: 500px;
 }
-#kfbc-form .volumeContainer>div[name="kfbc-volume"] select {
+#kfbc-form .kfbc-volume-container>div[name="kfbc-volume"] select {
     width: 300px;
 }
 

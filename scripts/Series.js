@@ -17,142 +17,113 @@
  * A series contains one or more volumes.
  */
 class Series {
-  constructor (bookTitle) {
-    this.bookTitle = bookTitle
-    this.bookEmoji = ''
-    this.bookClub = ''
-    this.seriesHomeThread = null
-    this.shortDateFormat = ''
-    this.longDateFormat = ''
-    this.chapterNumberPrefix = ''
-    this.chapterNumberSuffix = ''
-    this.volumes = {}
-    this.templates = {}
-    this.vocabularySheet = {}
-    this.selectedVolumeNumber = -1
+  constructor(bookTitle) {
+    this.bookTitle = bookTitle;
+    this.bookEmoji = "";
+    this.bookClub = "";
+    this.seriesHomeThread = null;
+    this.shortDateFormat = "";
+    this.longDateFormat = "";
+    this.chapterNumberPrefix = "";
+    this.chapterNumberSuffix = "";
+    this.volumes = {};
+    this.templates = {};
+    this.vocabularySheet = {};
+    this.selectedVolumeNumber = -1;
   }
 
-  static fromJson (json) {
-    let s = new Series(json.bookTitle)
+  static fromJson(json) {
+    const s = new Series(json.bookTitle);
 
-    s.bookEmoji = json.bookEmoji
-    s.bookClub = json.bookClub
-    s.seriesHomeThread = json.seriesHomeThread
-    s.shortDateFormat = json.shortDateFormat
-    s.longDateFormat = json.longDateFormat
-    s.chapterNumberPrefix = json.chapterNumberPrefix
-    s.chapterNumberSuffix = json.chapterNumberSuffix
-    s.vocabularySheet = json.vocabularySheet
+    // Direct assignment with modern destructuring approach
+    Object.assign(s, {
+      bookEmoji: json.bookEmoji,
+      bookClub: json.bookClub,
+      seriesHomeThread: json.seriesHomeThread,
+      shortDateFormat: json.shortDateFormat,
+      longDateFormat: json.longDateFormat,
+      chapterNumberPrefix: json.chapterNumberPrefix,
+      chapterNumberSuffix: json.chapterNumberSuffix,
+      vocabularySheet: json.vocabularySheet
+    });
 
-    if (json.volumes !== undefined) {
+    // Modern volume processing
+    if (json.volumes) {
       for (const [volumeNumber, volumeJson] of Object.entries(json.volumes)) {
-        let volume = Volume.fromJson(volumeJson)
-        s.volumes[volume.volumeNumber] = volume
+        const volume = Volume.fromJson(volumeJson);
+        s.volumes[volume.volumeNumber] = volume;
       }
     } else {
-      s.volumes[1] = new Volume(1)
+      s.volumes[1] = new Volume(1);
     }
 
-    if (json.templates !== undefined) {
-      for (const [templateName, templateMarkdown] of Object.entries(json.templates)) {
-        s.templates[templateName] = templateMarkdown
-      }
+    // Simplified template processing
+    if (json.templates) {
+      s.templates = { ...json.templates };
     }
 
-    return s
+    return s;
   }
 
-  static load (seriesTitle) {
+  static load(seriesTitle) {
     // Load a blank entry if there is no title.
-    if (seriesTitle === '') {
-      return this.fromJson({})
+    if (seriesTitle === "") {
+      return this.fromJson({});
     }
 
-    return this.fromJson(JSON.parse(localStorage.getItem(`${storagePrefix}${seriesTitle}`)))
+    return this.fromJson(
+      JSON.parse(localStorage.getItem(`${storagePrefix}${seriesTitle}`))
+    );
   }
 
-  selectedVolume () {
-    // TODO: Handle selectedVolumeNumber better so it will always have the proper value.
+  selectedVolume() {
     if (this.selectedVolumeNumber === -1) {
-      this.selectedVolumeNumber = Object.keys(this.volumes).pop()
+      this.selectedVolumeNumber = Object.keys(this.volumes).pop();
     }
-    if (this.selectedVolumeNumber in this.volumes) {
-      return this.volumes[this.selectedVolumeNumber]
-    } else {
-      return null
-    }
+    return this.volumes[this.selectedVolumeNumber] || null;
   }
 
   /**
    * The current volume being read, based on today's date.
    * @returns The current volume or next volume if there is no current.
    */
-  currentVolume () {
-    let today = new Date()
-    let soonestVolume = null
-    let soonestFutureVolume = null
-    for (const [volumeNumber, volume] of Object.entries(this.volumes)) {
-      const startDate = volume.startDate()
+  currentVolume() {
+    const today = new Date();
+    let soonestVolume = null;
+    let soonestFutureVolume = null;
+    
+    for (const volume of Object.values(this.volumes)) {
+      const startDate = volume.startDate();
+      if (!isDate(startDate)) continue;
 
-      // Skip if there isn't a date set.
-      if (!isDate(startDate)) {
-        continue
+      const volumeDate = Date.parse(startDate);
+      if (today < volumeDate) {
+        soonestFutureVolume ??= volume;
+      } else {
+        soonestVolume = volume;
       }
-
-      // Skip future volumes.
-      if (today < Date.parse(startDate)) {
-        // This assumes the volumes are in order.  The first future volume will be returned.
-        if (soonestFutureVolume === null) {
-          soonestFutureVolume = volume
-        }
-        continue
-      }
-
-      // This assumes the volumes are in order.  The last volume not skipped will be returned.
-      soonestVolume = volume
     }
 
-    // If there is no current volume, pick the earliest future volume.
-    if (soonestVolume === null) {
-        return soonestFutureVolume
-    }
-
-    return soonestVolume
+    return soonestVolume || soonestFutureVolume;
   }
 
   /**
    * The next volume to be read, based on today's date.
    * @returns The next volume to be read.
    */
-  nextVolume () {
-    // Assume that a volume thread will be posted before the start date, but no later than one week after the start date.
-    // By this logic, the next volume's thread should be gotten a thread with a date after "today - 7 days".
-    let today = new Date()
-    let oldestDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7)
-    let soonestVolume = null
-    for (const [volumeNumber, volume] of Object.entries(this.volumes)) {
-      const startDate = volume.startDate()
-
-      if (!isDate(startDate)) {
-        continue
-      }
-
-      // Skip much older dates.
-      if (startDate < oldestDate) {
-        continue
-      }
-      // Take the first avaialble date.
-      if (soonestVolume == null) {
-        soonestVolume = volume
-        continue
-      }
-      // Take subsequent dates if they are older than the first available date.  This is unlikely, but could happen.
-      if (startDate < soonestVolume.startDate) {
-        soonestVolume = volume
-        continue
-      }
-    }
-    return soonestVolume
+  nextVolume() {
+    const today = new Date();
+    const oldestDate = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+    
+    return Object.values(this.volumes)
+      .filter(volume => {
+        const startDate = volume.startDate();
+        return isDate(startDate) && new Date(startDate) >= oldestDate;
+      })
+      .reduce((soonest, volume) => {
+        if (!soonest) return volume;
+        return new Date(volume.startDate()) < new Date(soonest.startDate()) ? volume : soonest;
+      }, null);
   }
 
   /**
@@ -161,335 +132,523 @@ class Series {
    * @param {*} selectedItemText The template to show as the selected value.
    * @returns HTML select element.
    */
-  templatesToHtml (templateTypeID, templateTypeName, selectedItemText) {
-    const selectElement = document.createElement('select')
-    selectElement.id = `kfbc-${templateTypeID}`
-    selectElement.name = `${templateTypeName}`
-    const blankOption = document.createElement('option')
-    selectElement.appendChild(blankOption)
-    // TODO: Need to get these at the series level.
-    for (const templateName in this.templates) {
-      const templateOption = document.createElement('option')
-      templateOption.textContent = templateName
-      selectElement.appendChild(templateOption)
-    }
-    selectElement.value = selectedItemText
+  templatesToHtml(templateTypeID, templateTypeName, selectedItemText) {
+    const selectElement = Object.assign(document.createElement("select"), {
+      id: `kfbc-${templateTypeID}`,
+      name: templateTypeName,
+      value: selectedItemText
+    });
 
-    return selectElement
+    // Add blank option and template options
+    selectElement.appendChild(document.createElement("option"));
+    Object.keys(this.templates).forEach(templateName => {
+      const option = Object.assign(document.createElement("option"), {
+        textContent: templateName,
+        value: templateName
+      });
+      selectElement.appendChild(option);
+    });
+
+    selectElement.value = selectedItemText;
+    return selectElement;
   }
 
-  /**
-   * Synchronizes changes to the HTML page back to the Series object.
-   * @param {*} object Object to update the value of.
-   * @returns Function to update the Series object.
-   */
-  syncValue (object) {
-    return function () {
-      object[this.name] = this.value
-    }
+  // Sync methods now use shared utilities from SyncUtils
+  syncValue(object, validator = null) {
+    return SyncUtils.createSyncHandler(object, validator);
   }
 
-  syncChecked (object) {
-    return function () {
-      object[this.name] = this.checked
-    }
+  syncChecked(object) {
+    return SyncUtils.createCheckboxSyncHandler(object);
   }
 
-  toHtml () {
+  syncValueDebounced(object, validator = null, delay = 300) {
+    return SyncUtils.createDebouncedSyncHandler(object, validator, delay);
+  }
+
+  toHtml() {
     // When creating a new series, why all values undefined?
     if (this.vocabularySheet === undefined) {
-      this.bookTitle = ''
-      this.bookEmoji = ''
-      this.bookClub = ''
-      this.seriesHomeThread = null
-      this.shortDateFormat = ''
-      this.longDateFormat = ''
-      this.chapterNumberPrefix = ''
-      this.chapterNumberSuffix = ''
-      this.volumes = {}
-      this.templates = {}
-      this.vocabularySheet = {}
-      this.selectedVolumeNumber = -1
+      this.bookTitle = "";
+      this.bookEmoji = "";
+      this.bookClub = "";
+      this.seriesHomeThread = null;
+      this.shortDateFormat = "";
+      this.longDateFormat = "";
+      this.chapterNumberPrefix = "";
+      this.chapterNumberSuffix = "";
+      this.volumes = {};
+      this.templates = {};
+      this.vocabularySheet = {};
+      this.selectedVolumeNumber = -1;
     }
 
-    const contentElement = Interface.createDiv('content')
+    const contentElement = Interface.createDiv("content");
 
     // Add buttons.
-    const seriesButtonsDiv = Interface.createDiv('series-buttons')
-    seriesButtonsDiv.appendChild(Interface.createButton('show-series', 'Series', () => { Interface.showSeriesSection('series') }))
-    const showVolumesButton = Interface.createButton('show-volumes', 'Volumes', () => { Interface.showSeriesSection('volumes') })
-    showVolumesButton.style.color = 'blue'
-    seriesButtonsDiv.appendChild(showVolumesButton)
-    seriesButtonsDiv.appendChild(Interface.createButton('show-templates', 'Templates', () => { Interface.showSeriesSection('templates') }))
-    seriesButtonsDiv.appendChild(Interface.createButton('show-vocabulary', 'Vocabulary', () => { Interface.showSeriesSection('vocabulary') }))
+    const seriesButtonsDiv = Interface.createDiv("series-buttons");
+    seriesButtonsDiv.appendChild(
+      Interface.createButton("show-series", "Series", () => {
+        Interface.showSeriesSection("series");
+      })
+    );
+    const showVolumesButton = Interface.createButton(
+      "show-volumes",
+      "Volumes",
+      () => {
+        Interface.showSeriesSection("volumes");
+      }
+    );
+    showVolumesButton.style.color = "blue";
+    seriesButtonsDiv.appendChild(showVolumesButton);
+    seriesButtonsDiv.appendChild(
+      Interface.createButton("show-templates", "Templates", () => {
+        Interface.showSeriesSection("templates");
+      })
+    );
+    seriesButtonsDiv.appendChild(
+      Interface.createButton("show-vocabulary", "Vocabulary", () => {
+        Interface.showSeriesSection("vocabulary");
+      })
+    );
 
-    contentElement.appendChild(seriesButtonsDiv)
+    contentElement.appendChild(seriesButtonsDiv);
 
     // Add series section.
-    const seriesDiv = Interface.createDiv('series', 'none')
-    seriesDiv.appendChild(Interface.createLabel('book-title', 'Title'))
-    seriesDiv.appendChild(Interface.createInput('book-title', 'bookTitle', this.bookTitle, this.syncValue(this)))
-    seriesDiv.appendChild(Interface.createLabel('book-emoji', 'Emoji'))
-    seriesDiv.appendChild(Interface.createInput('book-emoji', 'bookEmoji', this.bookEmoji, this.syncValue(this)))
-    seriesDiv.appendChild(Interface.createLabel('book-club', 'Club'))
+    const seriesDiv = Interface.createDiv("series", "none");
+    seriesDiv.appendChild(Interface.createLabel("book-title", "Title"));
+    const titleInput = ValidationHelper.createValidatedInput(
+      "book-title",
+      "bookTitle",
+      this.bookTitle,
+      this,
+      this.syncValueDebounced,
+      Validators.presets.requiredText,
+      { type: "text", required: true, maxLength: 200, debounce: true }
+    );
+    seriesDiv.appendChild(titleInput);
 
-    const bookClubSelect = document.createElement('select')
-    bookClubSelect.id = 'kfbc-book-club'
-    bookClubSelect.setAttribute('name', 'bookClub')
-    const emptyOption = document.createElement('option')
-    bookClubSelect.appendChild(emptyOption)
-    const absoluteBeginnerOption = document.createElement('option')
-    absoluteBeginnerOption.value = 'abbc'
-    absoluteBeginnerOption.textContent = 'Absolute Beginner'
-    bookClubSelect.appendChild(absoluteBeginnerOption)
-    const beginnerOption = document.createElement('option')
-    beginnerOption.value = 'bbc'
-    beginnerOption.textContent = 'Beginner'
-    bookClubSelect.appendChild(beginnerOption)
-    const intermediateOption = document.createElement('option')
-    intermediateOption.value = 'ibc'
-    intermediateOption.textContent = 'Intermediate'
-    bookClubSelect.appendChild(intermediateOption)
-    const advancedOption = document.createElement('option')
-    advancedOption.value = 'abc'
-    advancedOption.textContent = 'Advanced'
-    bookClubSelect.appendChild(advancedOption)
-    bookClubSelect.value = this.bookClub
-    bookClubSelect.addEventListener('input', this.syncValue(this))
-    seriesDiv.appendChild(bookClubSelect)
+    seriesDiv.appendChild(Interface.createLabel("book-emoji", "Emoji"));
+    const emojiInput = ValidationHelper.createValidatedInput(
+      "book-emoji",
+      "bookEmoji",
+      this.bookEmoji,
+      this,
+      this.syncValue,
+      Validators.presets.optionalText,
+      { type: "text", maxLength: 10, placeholder: "📚" }
+    );
+    seriesDiv.appendChild(emojiInput);
 
-    seriesDiv.appendChild(Interface.createLabel('series-home-thread', 'Home Thread'))
-    seriesDiv.appendChild(Interface.createInput('series-home-thread', 'seriesHomeThread', this.seriesHomeThread, this.syncValue(this)))
-    seriesDiv.appendChild(Interface.createLabel('short-date-format', 'Short date format'))
-    seriesDiv.appendChild(Interface.createInput('short-date-format', 'shortDateFormat', this.shortDateFormat, this.syncValue(this)))
-    seriesDiv.appendChild(Interface.createLabel('long-date-format', 'Long date format'))
-    seriesDiv.appendChild(Interface.createInput('long-date-format', 'longDateFormat', this.longDateFormat, this.syncValue(this)))
-    seriesDiv.appendChild(Interface.createLabel('chapter-number-prefix', 'Chapter # prefix'))
-    seriesDiv.appendChild(Interface.createInput('chapter-number-prefix', 'chapterNumberPrefix', this.chapterNumberPrefix, this.syncValue(this)))
-    seriesDiv.appendChild(Interface.createLabel('chapter-number-suffix', 'Chapter # suffix'))
-    seriesDiv.appendChild(Interface.createInput('chapter-number-suffix', 'chapterNumberPrefix', this.chapterNumberSuffix, this.syncValue(this)))
-    contentElement.appendChild(seriesDiv)
+    seriesDiv.appendChild(Interface.createLabel("book-club", "Club"));
+
+    const bookClubOptions = [
+      { value: "", text: "" },
+      { value: "abbc", text: "Absolute Beginner" },
+      { value: "bbc", text: "Beginner" },
+      { value: "ibc", text: "Intermediate" },
+      { value: "abc", text: "Advanced" }
+    ];
+
+    const bookClubSelect = Object.assign(document.createElement("select"), {
+      id: "kfbc-book-club",
+      name: "bookClub",
+      value: this.bookClub
+    });
+
+    bookClubOptions.forEach(({ value, text }) => {
+      const option = Object.assign(document.createElement("option"), { value, textContent: text });
+      bookClubSelect.appendChild(option);
+    });
+
+    bookClubSelect.addEventListener("input", this.syncValue(this));
+    seriesDiv.appendChild(bookClubSelect);
+
+    seriesDiv.appendChild(
+      Interface.createLabel("series-home-thread", "Home Thread")
+    );
+    seriesDiv.appendChild(
+      ValidationHelper.createValidatedInput(
+        "series-home-thread",
+        "seriesHomeThread",
+        this.seriesHomeThread,
+        this,
+        this.syncValue,
+        Validators.presets.optionalText,
+        { placeholder: "Thread ID or URL" }
+      )
+    );
+
+    seriesDiv.appendChild(
+      Interface.createLabel("short-date-format", "Short date format")
+    );
+    seriesDiv.appendChild(
+      ValidationHelper.createValidatedInput(
+        "short-date-format",
+        "shortDateFormat",
+        this.shortDateFormat,
+        this,
+        this.syncValue,
+        Validators.presets.optionalText,
+        { placeholder: "MM/DD/YYYY" }
+      )
+    );
+
+    seriesDiv.appendChild(
+      Interface.createLabel("long-date-format", "Long date format")
+    );
+    seriesDiv.appendChild(
+      ValidationHelper.createValidatedInput(
+        "long-date-format",
+        "longDateFormat",
+        this.longDateFormat,
+        this,
+        this.syncValue,
+        Validators.presets.optionalText,
+        { placeholder: "MMMM DD, YYYY" }
+      )
+    );
+
+    seriesDiv.appendChild(
+      Interface.createLabel("chapter-number-prefix", "Chapter # prefix")
+    );
+    seriesDiv.appendChild(
+      ValidationHelper.createValidatedInput(
+        "chapter-number-prefix",
+        "chapterNumberPrefix",
+        this.chapterNumberPrefix,
+        this,
+        this.syncValue,
+        Validators.presets.optionalText,
+        { placeholder: "Chapter " }
+      )
+    );
+
+    seriesDiv.appendChild(
+      Interface.createLabel("chapter-number-suffix", "Chapter # suffix")
+    );
+    seriesDiv.appendChild(
+      ValidationHelper.createValidatedInput(
+        "chapter-number-suffix",
+        "chapterNumberSuffix",
+        this.chapterNumberSuffix,
+        this,
+        this.syncValue,
+        Validators.presets.optionalText,
+        { placeholder: "" }
+      )
+    );
+    contentElement.appendChild(seriesDiv);
 
     // Add vocabulary section.
-    const vocabularyDiv = Interface.createDiv('vocabulary')
-    vocabularyDiv.style.display = 'none'
+    const vocabularyDiv = Interface.createDiv("vocabulary");
+    vocabularyDiv.style.display = "none";
 
-    const showTitleRowLabel = Interface.createLabel('show-title-row')
-    vocabularyDiv.appendChild(showTitleRowLabel)
-    showTitleRowLabel.appendChild(Interface.createInput('show-title-row', 'showTitleRow', this.vocabularySheet.showTitleRow, this.syncValue(this.vocabularySheet), 'checkbox'))
-    showTitleRowLabel.appendChild(document.createTextNode(' Show title row'))
-    vocabularyDiv.appendChild(showTitleRowLabel)
+    const showTitleRowLabel = Interface.createLabel("show-title-row");
+    vocabularyDiv.appendChild(showTitleRowLabel);
+    showTitleRowLabel.appendChild(
+      Interface.createInput(
+        "show-title-row",
+        "showTitleRow",
+        this.vocabularySheet.showTitleRow,
+        this.syncValue(this.vocabularySheet),
+        "checkbox"
+      )
+    );
+    showTitleRowLabel.appendChild(document.createTextNode(" Show title row"));
+    vocabularyDiv.appendChild(showTitleRowLabel);
 
-    const useBandingLabel = Interface.createLabel('use-banding')
-    vocabularyDiv.appendChild(useBandingLabel)
-    useBandingLabel.appendChild(Interface.createInput('use-banding', 'useBanding', this.vocabularySheet.useBanding, this.syncValue(this.vocabularySheet), 'checkbox'))
-    useBandingLabel.appendChild(document.createTextNode(' Alternate row colors'))
-    vocabularyDiv.appendChild(useBandingLabel)
+    const useBandingLabel = Interface.createLabel("use-banding");
+    vocabularyDiv.appendChild(useBandingLabel);
+    useBandingLabel.appendChild(
+      Interface.createInput(
+        "use-banding",
+        "useBanding",
+        this.vocabularySheet.useBanding,
+        this.syncValue(this.vocabularySheet),
+        "checkbox"
+      )
+    );
+    useBandingLabel.appendChild(
+      document.createTextNode(" Alternate row colors")
+    );
+    vocabularyDiv.appendChild(useBandingLabel);
 
-    const colorUnsureUnknownLabel = Interface.createLabel('color-unsure-unknown')
-    vocabularyDiv.appendChild(colorUnsureUnknownLabel)
-    colorUnsureUnknownLabel.appendChild(Interface.createInput('color-unsure-unknown', 'colorUnsureUnknown', this.vocabularySheet.colorUnsureUnknown, this.syncValue(this.vocabularySheet), 'checkbox'))
-    colorUnsureUnknownLabel.appendChild(document.createTextNode(' Color unsure and unknown'))
-    vocabularyDiv.appendChild(colorUnsureUnknownLabel)
+    const colorUnsureUnknownLabel = Interface.createLabel(
+      "color-unsure-unknown"
+    );
+    vocabularyDiv.appendChild(colorUnsureUnknownLabel);
+    colorUnsureUnknownLabel.appendChild(
+      Interface.createInput(
+        "color-unsure-unknown",
+        "colorUnsureUnknown",
+        this.vocabularySheet.colorUnsureUnknown,
+        this.syncValue(this.vocabularySheet),
+        "checkbox"
+      )
+    );
+    colorUnsureUnknownLabel.appendChild(
+      document.createTextNode(" Color unsure and unknown")
+    );
+    vocabularyDiv.appendChild(colorUnsureUnknownLabel);
 
-    const colorPageNumbersLabel = Interface.createLabel('color-page-numbers')
-    colorPageNumbersLabel.setAttribute('for', 'kfbc-color-page-numbers')
-    vocabularyDiv.appendChild(colorPageNumbersLabel)
-    colorPageNumbersLabel.appendChild(Interface.createInput('color-page-numbers', 'colorPageNumbers', this.vocabularySheet.colorPageNumbers, this.syncValue(this.vocabularySheet), 'checkbox'))
-    colorPageNumbersLabel.appendChild(document.createTextNode(' Color page numbers'))
-    vocabularyDiv.appendChild(colorPageNumbersLabel)
+    const colorPageNumbersLabel = Interface.createLabel("color-page-numbers");
+    colorPageNumbersLabel.setAttribute("for", "kfbc-color-page-numbers");
+    vocabularyDiv.appendChild(colorPageNumbersLabel);
+    colorPageNumbersLabel.appendChild(
+      Interface.createInput(
+        "color-page-numbers",
+        "colorPageNumbers",
+        this.vocabularySheet.colorPageNumbers,
+        this.syncValue(this.vocabularySheet),
+        "checkbox"
+      )
+    );
+    colorPageNumbersLabel.appendChild(
+      document.createTextNode(" Color page numbers")
+    );
+    vocabularyDiv.appendChild(colorPageNumbersLabel);
 
-    contentElement.appendChild(vocabularyDiv)
+    contentElement.appendChild(vocabularyDiv);
 
     // Add volumes section.
-    const volumesDiv = Interface.createDiv('volumes')
-    volumesDiv.style.display = 'grid' // none
-    const volumeSelectionDiv = Interface.createDiv()
-    volumeSelectionDiv.appendChild(document.createTextNode('Volume: '))
-    const currentVolume = this.currentVolume()
-    const volumeSelect = document.createElement('select')
-    volumeSelect.id = 'kfbc-volumes-list'
-    volumeSelect.onchange = () => { Interface.displayVolume(volumeSelect, this) }
-    for (const [volumeNumber, volume] of Object.entries(this.volumes)) {
-      const volumeOption = document.createElement('option')
-      volumeOption.value = `volume${volumeNumber}`
-      volumeOption.textContent = `Volume ${volumeNumber}`
-      if (currentVolume !== null && volumeNumber == currentVolume.volumeNumber) {
-        volumeOption.setAttribute('selected', 'selected')
-      }
-      volumeSelect.appendChild(volumeOption)
-    }
+    const volumesDiv = Interface.createDiv("volumes");
+    volumesDiv.style.display = "grid"; // none
+    const volumeSelectionDiv = Interface.createDiv();
+    volumeSelectionDiv.appendChild(document.createTextNode("Volume: "));
+    const currentVolume = this.currentVolume();
+    
+    const volumeSelect = Object.assign(document.createElement("select"), {
+      id: "kfbc-volumes-list",
+      onchange: () => Interface.displayVolume(volumeSelect, this)
+    });
 
-    volumeSelectionDiv.appendChild(volumeSelect)
+    Object.entries(this.volumes).forEach(([volumeNumber, volume]) => {
+      const option = Object.assign(document.createElement("option"), {
+        value: `volume${volumeNumber}`,
+        textContent: `Volume ${volumeNumber}`,
+        selected: currentVolume?.volumeNumber == volumeNumber
+      });
+      volumeSelect.appendChild(option);
+    });
 
-    volumeSelectionDiv.appendChild(Interface.createButton('add-new-volume', '➕ Add a volume', () => { Interface.addNewVolume(this) }))
+    volumeSelectionDiv.appendChild(volumeSelect);
+
+    volumeSelectionDiv.appendChild(
+      Interface.createButton("add-new-volume", "➕ Add a volume", () => {
+        Interface.addNewVolume(this);
+      })
+    );
     // TODO: Support removing a volume.
 
-    volumesDiv.appendChild(volumeSelectionDiv)
+    volumesDiv.appendChild(volumeSelectionDiv);
 
-    const volumeButtonsDiv = Interface.createDiv('volume-buttons')
+    const volumeButtonsDiv = Interface.createDiv("volume-buttons");
 
-    volumeButtonsDiv.appendChild(Interface.createButton('show-volume', 'Volume', () => { Interface.showVolumeSection('volume', this) }))
-    volumeButtonsDiv.appendChild(Interface.createButton('show-volume-links', 'Links', () => { Interface.showVolumeSection('links', this) }))
-    volumeButtonsDiv.appendChild(Interface.createButton('show-chapters', 'Chapters', () => { Interface.showVolumeSection('chapters', this) }))
-    volumeButtonsDiv.appendChild(Interface.createButton('show-weeks', 'Weeks', () => { Interface.showVolumeSection('weeks', this) }))
+    const volumeButtons = [
+      { id: "show-volume", text: "Volume", action: () => Interface.showVolumeSection("volume", this) },
+      { id: "show-volume-links", text: "Links", action: () => Interface.showVolumeSection("links", this) },
+      { id: "show-chapters", text: "Chapters", action: () => Interface.showVolumeSection("chapters", this) },
+      { id: "show-weeks", text: "Weeks", action: () => Interface.showVolumeSection("weeks", this) },
+      { id: "add-new-volume-link", text: "➕ Add a link", action: () => Interface.addNewVolumeLink(this), display: "none" },
+      { id: "add-new-chapter", text: "➕ Add a chapter", action: () => Interface.addNewChapter(this), display: "none" },
+      { id: "add-new-week", text: "➕ Add a week", action: () => Interface.addNewWeek(this), display: "none" }
+    ];
 
-    // TODO: Need to add a new link to the current volume in the series object.
-    volumeButtonsDiv.appendChild(Interface.createButton('add-new-volume-link', '➕ Add a link', () => { Interface.addNewVolumeLink(this) }, 'none'))
-    volumeButtonsDiv.appendChild(Interface.createButton('add-new-chapter', '➕ Add a chapter', () => { Interface.addNewChapter(this) }, 'none'))
-    volumeButtonsDiv.appendChild(Interface.createButton('add-new-week', '➕ Add a week', () => { Interface.addNewWeek(this) }, 'none'))
-    volumesDiv.appendChild(volumeButtonsDiv)
+    volumeButtons.forEach(({ id, text, action, display }) => {
+      volumeButtonsDiv.appendChild(Interface.createButton(id, text, action, display || ""));
+    });
+    volumesDiv.appendChild(volumeButtonsDiv);
 
-    const volumesContainer = Interface.createDiv('volumes-container')
-    const volumesInnerContainer = Interface.createDiv()
+    const volumesContainer = Interface.createDiv("volumes-container");
+    const volumesInnerContainer = Interface.createDiv();
 
     for (const [volumeNumber, volume] of Object.entries(this.volumes)) {
-      const currentVolumeNumber = (currentVolume !== null) ? currentVolume.volumeNumber : volumeNumber
-      volumesInnerContainer.appendChild(volume.toHtml(this, currentVolumeNumber))
+      const currentVolumeNumber =
+        currentVolume !== null ? currentVolume.volumeNumber : volumeNumber;
+      volumesInnerContainer.appendChild(
+        volume.toHtml(this, currentVolumeNumber)
+      );
     }
 
-    volumesContainer.appendChild(volumesInnerContainer)
-    volumesDiv.appendChild(volumesContainer)
+    volumesContainer.appendChild(volumesInnerContainer);
+    volumesDiv.appendChild(volumesContainer);
 
-    contentElement.appendChild(volumesDiv)
+    contentElement.appendChild(volumesDiv);
 
     // Add templates section.
-    const templatesDiv = Interface.createDiv('templates', 'none')
+    const templatesDiv = Interface.createDiv("templates", "none");
 
-    const templateDiv = Interface.createDiv('add-new-template-container')
-    templateDiv.appendChild(document.createTextNode('Template: '))
-    const templatesListSelect = document.createElement('select')
-    templatesListSelect.id = 'kfbc-templates-list'
+    const templateDiv = Interface.createDiv("add-new-template-container");
+    templateDiv.appendChild(document.createTextNode("Template: "));
+    const templatesListSelect = document.createElement("select");
+    templatesListSelect.id = "kfbc-templates-list";
     for (const [templateName, template] of Object.entries(this.templates)) {
-      const templateOption = document.createElement('option')
-      templateOption.value = templateName.replaceAll(' ', '')
-      templateOption.textContent = templateName
-      templatesListSelect.appendChild(templateOption)
+      const templateOption = document.createElement("option");
+      templateOption.value = templateName.replaceAll(" ", "");
+      templateOption.textContent = templateName;
+      templatesListSelect.appendChild(templateOption);
     }
-    templatesListSelect.addEventListener('input', () => {
-      const templateKey = `kfbc-template-${templatesListSelect.value}`
-      const templateName = templatesListSelect.options[templatesListSelect.selectedIndex].text
-      const templateTables = document.getElementById('kfbc-template-tables').getElementsByTagName('table')
+    templatesListSelect.addEventListener("input", () => {
+      const templateKey = `kfbc-template-${templatesListSelect.value}`;
+      const templateName =
+        templatesListSelect.options[templatesListSelect.selectedIndex].text;
+      const templateTables = document
+        .getElementById("kfbc-template-tables")
+        .getElementsByTagName("table");
       for (const templateTable of templateTables) {
-        templateTable.style.display = (templateTable.id === templateKey) ? 'table' : 'none'
+        templateTable.style.display =
+          templateTable.id === templateKey ? "table" : "none";
       }
-    })
-    templateDiv.appendChild(templatesListSelect)
-    templateDiv.appendChild(Interface.createButton('add-new-template', '➕ Add a template', () => { Interface.addNewTemplate() }))
-    templateDiv.appendChild(Interface.createButton('remove-selected-template', '➖ Remove selected template', () => { Interface.removeSelectedTemplate() }))
-    templatesDiv.appendChild(templateDiv)
+    });
+    templateDiv.appendChild(templatesListSelect);
+    templateDiv.appendChild(
+      Interface.createButton("add-new-template", "➕ Add a template", () => {
+        Interface.addNewTemplate();
+      })
+    );
+    templateDiv.appendChild(
+      Interface.createButton(
+        "remove-selected-template",
+        "➖ Remove selected template",
+        () => {
+          Interface.removeSelectedTemplate();
+        }
+      )
+    );
+    templatesDiv.appendChild(templateDiv);
 
-    const templateTablesDiv = Interface.createDiv('template-tables')
+    const templateTablesDiv = Interface.createDiv("template-tables");
 
-    const firstTemplateName = Object.keys(this.templates)[0]
-    for (const [templateName, templateMarkdown] of Object.entries(this.templates)) {
-      templateTablesDiv.appendChild(Template.toHtml(templateName, templateMarkdown, templateName === firstTemplateName, series))
+    const firstTemplateName = Object.keys(this.templates)[0];
+    for (const [templateName, templateMarkdown] of Object.entries(
+      this.templates
+    )) {
+      templateTablesDiv.appendChild(
+        Template.toHtml(
+          templateName,
+          templateMarkdown,
+          templateName === firstTemplateName,
+          series
+        )
+      );
     }
 
-    templatesDiv.appendChild(templateTablesDiv)
+    templatesDiv.appendChild(templateTablesDiv);
 
-    contentElement.appendChild(templatesDiv)
+    contentElement.appendChild(templatesDiv);
 
-    return contentElement
+    // Initialize keyboard navigation for all tables and forms after content is built
+    setTimeout(() => {
+      TableNavigator.enableAllNavigation();
+    }, 0);
+
+    return contentElement;
   }
 
   /**
- * Saves book club information in JSON format.
- */
-  download () {
-    ErrorMessage.clear()
+   * Saves book club information in JSON format.
+   */
+  download() {
+    ErrorMessage.clear();
 
-    let filename = this.bookTitle
+    let filename = this.bookTitle;
     if (!filename) {
-      ErrorMessage.set('Cannot save without a series title.')
-      return
+      ErrorMessage.set("Cannot save without a series title.");
+      return;
     }
 
-    let text = JSON.stringify(this)
+    let text = JSON.stringify(this);
 
-    let element = document.createElement('a')
-    element.setAttribute('href', `data:application/json;charset=utf-8,${encodeURIComponent(text)}`)
-    element.setAttribute('download', `${filename}.json`)
+    let element = document.createElement("a");
+    element.setAttribute(
+      "href",
+      `data:application/json;charset=utf-8,${encodeURIComponent(text)}`
+    );
+    element.setAttribute("download", `${filename}.json`);
 
-    element.style.display = 'none'
-    document.body.appendChild(element)
+    element.style.display = "none";
+    document.body.appendChild(element);
 
-    element.click()
+    element.click();
 
-    document.body.removeChild(element)
+    document.body.removeChild(element);
   }
 
-  save () {
-    ErrorMessage.clear()
+  save() {
+    ErrorMessage.clear();
 
     if (!this.bookTitle) {
-      ErrorMessage.set('Cannot save without a series title.')
-      return
+      ErrorMessage.set("Cannot save without a series title.");
+      return;
     }
 
-    const bookList = document.getElementById('kfbc-book-list')
+    const bookList = document.getElementById("kfbc-book-list");
 
-    let storageKey = storagePrefix + this.bookTitle
-    localStorage.setItem(storageKey, JSON.stringify(this))
+    let storageKey = storagePrefix + this.bookTitle;
+    localStorage.setItem(storageKey, JSON.stringify(this));
 
     // Add a new entry to the dropdown list.
-    const isNewSeries = (bookList.selectedIndex === 0)
+    const isNewSeries = bookList.selectedIndex === 0;
     if (isNewSeries) {
-      let listAlreadyContainsBook = false
+      let listAlreadyContainsBook = false;
       for (let i = 0; i < bookList.length; ++i) {
         if (bookList[i].value === this.bookTitle) {
-          listAlreadyContainsBook = true
-          break
+          listAlreadyContainsBook = true;
+          break;
         }
       }
       if (listAlreadyContainsBook) {
-        const response = confirm('There is already an entry for this book/series stored in the browser.  This entry will be replaced by the displayed book/series.')
+        const response = confirm(
+          "There is already an entry for this book/series stored in the browser.  This entry will be replaced by the displayed book/series."
+        );
         if (response) {
-          bookList.value = this.bookTitle
+          bookList.value = this.bookTitle;
         } else {
-          ErrorMessage.set('Save to browser cancelled.')
-          return
+          ErrorMessage.set("Save to browser cancelled.");
+          return;
         }
       }
     }
 
-    const titleChanged = (bookList.selectedIndex !== 0 && bookList.value !== this.bookTitle)
+    const titleChanged =
+      bookList.selectedIndex !== 0 && bookList.value !== this.bookTitle;
 
     // If the title changed, delete the old entry and update the book list.
     if (titleChanged) {
-      this.deleteFromStorage(false)
+      this.deleteFromStorage(false);
     }
     if (titleChanged || isNewSeries) {
       // Add and select new book list entry
-      const bookEntry = document.createElement('option')
-      bookEntry.textContent = this.bookTitle
-      bookList.appendChild(bookEntry)
-      bookList.value = this.bookTitle
+      const bookEntry = document.createElement("option");
+      bookEntry.textContent = this.bookTitle;
+      bookList.appendChild(bookEntry);
+      bookList.value = this.bookTitle;
     }
   }
 
-  deleteFromStorage (clearValues) {
-    ErrorMessage.clear()
+  deleteFromStorage(clearValues) {
+    ErrorMessage.clear();
 
-    const bookList = document.getElementById('kfbc-book-list')
+    const bookList = document.getElementById("kfbc-book-list");
 
     if (!clearValues) {
-      const response = confirm(`The entry ${bookList.value} will be deleted from the browser.`)
+      const response = confirm(
+        `The entry ${bookList.value} will be deleted from the browser.`
+      );
       if (!response) {
-        ErrorMessage.set('Delete from browser cancelled.')
-        return
+        ErrorMessage.set("Delete from browser cancelled.");
+        return;
       }
     }
 
-    localStorage.removeItem(`${storagePrefix}${bookList.value}`)
+    localStorage.removeItem(`${storagePrefix}${bookList.value}`);
 
-    bookList.remove(bookList.selectedIndex)
-    bookList.selectedIndex = 0
+    bookList.remove(bookList.selectedIndex);
+    bookList.selectedIndex = 0;
     if (clearValues) {
-      loadFromFileText('{}')
-      Interface.refreshButtons()
+      loadFromFileText("{}");
+      Interface.refreshButtons();
     }
   }
-
 }
-

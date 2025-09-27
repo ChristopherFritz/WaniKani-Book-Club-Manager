@@ -92,39 +92,49 @@ class Template {
     return true
   }
 
-  static copyVolumeThread (series) {
-    navigator.clipboard.writeText('')
-    ErrorMessage.clear()
+  static copyVolumeThread(series) {
+    navigator.clipboard.writeText('');
+    ErrorMessage.clear();
 
-    const currentVolume = series.nextVolume()
-    if (currentVolume === null) {
-      ErrorMessage.set("Add the next volume and its first week's start date to copy template.")
-      return
+    const currentVolume = series.nextVolume();
+    if (!currentVolume) {
+      ErrorMessage.set("Add the next volume and its first week's start date to copy template.");
+      return;
     }
 
-    let template = series.templates[currentVolume.volumeTemplate]
-    if (undefined === template) {
-      ErrorMessage.set('A volume template needs to be selected first.')
-      return
+    let template = series.templates[currentVolume.volumeTemplate];
+    if (!template) {
+      ErrorMessage.set('A volume template needs to be selected first.');
+      return;
     }
 
-    template = template.replaceAll('{Book Title}', series.bookTitle)
-    template = template.replace('{Book Image}', currentVolume.coverImage)
-    template = template.replace('{Volume Number}', currentVolume.volumeNumber)
-    const startDate = currentVolume.startDate()
+    const startDate = currentVolume.startDate();
+    const replacements = {
+      '{Book Title}': series.bookTitle,
+      '{Book Image}': currentVolume.coverImage,
+      '{Volume Number}': currentVolume.volumeNumber,
+      '{Series Home Link}': `https://community.wanikani.com/t/${series.seriesHomeThread}`
+    };
+
     if (isDate(startDate)) {
-      template = template.replace('{Volume Start Date}', startDate)
-      template = template.replace('{Volume Start Timestamp}', `[date=${(new Date(startDate)).toISOString().split('T')[0]} timezone="Japan"]`)
+      const dateObj = new Date(startDate);
+      replacements['{Volume Start Date}'] = startDate;
+      replacements['{Volume Start Timestamp}'] = `[date=${dateObj.toISOString().split('T')[0]} timezone="Japan"]`;
     }
-    template = Template.formatVolumeThreadJoin(template, series)
-    template = Template.formatVolumeThreadWhereToBuy(template)
-    template = Template.formatVolumeThreadReadingSchedule(template, currentVolume.weeks, currentVolume.chapters, series.shortDateFormat)
-    template = Template.formatVolumeThreadVocabularyList(template, currentVolume)
-    template = Template.formatVolumeThreadDiscussionRules(template)
-    template = template.replaceAll('{Series Home Link}', `https://community.wanikani.com/t/${series.seriesHomeThread}`)
 
-    Template.openButtonAndPopulate(`${series.bookTitle} Volume ${currentVolume.volumeNumber}`, template)
+    // Apply basic replacements
+    Object.entries(replacements).forEach(([key, value]) => {
+      template = template.replaceAll(key, value);
+    });
 
+    // Apply specialized formatting
+    template = this.formatVolumeThreadJoin(template, series);
+    template = this.formatVolumeThreadWhereToBuy(template);
+    template = this.formatVolumeThreadReadingSchedule(template, currentVolume.weeks, currentVolume.chapters, series.shortDateFormat);
+    template = this.formatVolumeThreadVocabularyList(template, currentVolume);
+    template = this.formatVolumeThreadDiscussionRules(template);
+
+    this.openButtonAndPopulate(`${series.bookTitle} Volume ${currentVolume.volumeNumber}`, template);
   }
 
   static copyWeekThread (series) {
@@ -211,71 +221,35 @@ class Template {
     Template.openButtonAndPopulate(null, template)
   }
 
-  static formatDate (unparsedDate, format) {
-  // Get local time offset and add it to the date to avoid a timezone date difference.
-    const parsedLocalDate = new Date(unparsedDate)
+  static formatDate(unparsedDate, format) {
+    const date = new Date(unparsedDate);
+    const formatters = {
+      'YYYY': () => date.getFullYear(),
+      'YY': () => String(date.getFullYear()).slice(-2),
+      'MMMM': () => date.toLocaleString('default', { month: 'long' }),
+      'MMM': () => date.toLocaleString('default', { month: 'short' }),
+      'MM': () => String(date.getUTCMonth()).padStart(2, '0'),
+      'M': () => date.getUTCMonth(),
+      'DD': () => String(date.getUTCDate()).padStart(2, '0'),
+      'D': () => date.getUTCDate()
+    };
 
-    let output = ''
-    let remainingFormat = format
-    while (0 < remainingFormat.length) {
-      if (remainingFormat.startsWith('DD')) {
-        output += ('0' + parsedLocalDate.getUTCDate()).slice(-2)
-        remainingFormat = remainingFormat.substring(2)
-      } else if (remainingFormat.startsWith('D')) {
-        output += parsedLocalDate.getUTCDate()
-        remainingFormat = remainingFormat.substring(1)
-      } else if (remainingFormat.startsWith('YYYY')) {
-        output += parsedLocalDate.getFullYear()
-        remainingFormat = remainingFormat.substring(4)
-      } else if (remainingFormat.startsWith('YY')) {
-        output += ('' + parsedLocalDate.getFullYear()).slice(-2)
-        remainingFormat = remainingFormat.substring(2)
-      } else if (remainingFormat.startsWith('MMMM')) {
-        output += parsedLocalDate.toLocaleString('default', { month: 'long' })
-        remainingFormat = remainingFormat.substring(4)
-      } else if (remainingFormat.startsWith('MMM')) {
-        output += parsedLocalDate.toLocaleString('default', { month: 'short' })
-        remainingFormat = remainingFormat.substring(3)
-      } else if (remainingFormat.startsWith('MM')) {
-        output += ('0' + parsedLocalDate.getUTCMonth()).slice(-2)
-        remainingFormat = remainingFormat.substring(2)
-      } else if (remainingFormat.startsWith('M')) {
-        output += parsedLocalDate.getUTCMonth()
-        remainingFormat = remainingFormat.substring(1)
-      } else {
-        output += remainingFormat.substring(0, 1)
-        remainingFormat = remainingFormat.substring(1)
-      }
-    }
-
-    return output
+    return format.replace(/YYYY|YY|MMMM|MMM|MM|M|DD|D/g, match => formatters[match]());
   }
 
-  static formatVolumeThreadJoin (template, series) {
-    let clubName = 'Unknown'
-    let clubID = ''
-    switch (series.bookClub) {
-      case 'abbc':
-        clubName = 'Absolute Beginner'
-        clubID = '34698'
-        break
-      case 'bbc':
-        clubName = 'Beginner'
-        clubID = '19766'
-        break
-      case 'ibc':
-        clubName = 'Intermediate'
-        clubID = '18908'
-        break
-      case 'abc':
-        clubName = 'Advanced'
-        clubID = '44685'
-        break
-    }
+  static formatVolumeThreadJoin(template, series) {
+    const clubMap = {
+      abbc: { name: 'Absolute Beginner', id: '34698' },
+      bbc: { name: 'Beginner', id: '19766' },
+      ibc: { name: 'Intermediate', id: '18908' },
+      abc: { name: 'Advanced', id: '44685' }
+    };
 
+    const club = clubMap[series.bookClub] || { name: 'Unknown', id: '' };
+    
     return template
-      .replace('{Club Level}', clubName)
-      .replace('{Club Link}', `https://community.wanikani.com/t/${clubID}`)
+      .replace('{Club Level}', club.name)
+      .replace('{Club Link}', `https://community.wanikani.com/t/${club.id}`);
   }
 
   static formatVolumeThreadWhereToBuy (template) {
