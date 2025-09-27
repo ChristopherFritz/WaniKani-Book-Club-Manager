@@ -141,4 +141,8 @@ let series = new Series('')
     popUp.parentElement.removeChild(popUp)
     document.getElementById(iconId).textContent = closedIcon
   }
+
+  setTimeout(() => {
+    InterfaceNavigationEnhancements.initializeNavigation();
+}, 200);
 })()

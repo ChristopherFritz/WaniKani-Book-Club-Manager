@@ -59,8 +59,8 @@ class Series {
       const parsed = JSON.parse(stored);
       return this.fromJson(parsed);
     } catch (error) {
-      console.error('Failed to load series from storage:', error);
-      ErrorMessage.handleError(error, 'Loading series data');
+      console.error("Failed to load series from storage:", error);
+      ErrorMessage.handleError(error, "Loading series data");
       return this.fromJson({});
     }
   }
@@ -183,6 +183,12 @@ class Series {
         Interface.showSeriesSection("series");
       })
     );
+    // Create Volumes button with dropdown
+    const currentSeries = this; // Store reference for event handlers
+    const volumesDropdownContainer = document.createElement("div");
+    volumesDropdownContainer.className = "kfbc-dropdown";
+    volumesDropdownContainer.id = "kfbc-volumes-dropdown";
+
     const showVolumesButton = Interface.createButton(
       "show-volumes",
       "Volumes",
@@ -190,8 +196,47 @@ class Series {
         Interface.showSeriesSection("volumes");
       }
     );
-    showVolumesButton.style.color = "blue";
-    seriesButtonsDiv.appendChild(showVolumesButton);
+    showVolumesButton.classList.add("active", "kfbc-dropdown-button");
+
+    // Add dropdown arrow
+    const dropdownArrow = document.createElement("span");
+    dropdownArrow.className = "kfbc-dropdown-arrow";
+    dropdownArrow.innerHTML = "▼";
+    showVolumesButton.appendChild(dropdownArrow);
+
+    // Create dropdown menu
+    const dropdownMenu = document.createElement("div");
+    dropdownMenu.className = "kfbc-dropdown-menu";
+    dropdownMenu.id = "kfbc-volumes-dropdown-menu";
+
+    const addVolumeOption = document.createElement("button");
+    addVolumeOption.className = "kfbc-dropdown-item";
+    addVolumeOption.textContent = "➕ Add a Volume";
+    addVolumeOption.addEventListener("click", (e) => {
+      e.stopPropagation();
+      Interface.addNewVolume(currentSeries);
+      dropdownMenu.style.display = "none";
+    });
+
+    dropdownMenu.appendChild(addVolumeOption);
+
+    // Handle dropdown arrow click
+    dropdownArrow.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const isVisible = dropdownMenu.style.display === "block";
+      dropdownMenu.style.display = isVisible ? "none" : "block";
+    });
+
+    // Hide dropdown when clicking outside
+    document.addEventListener("click", (e) => {
+      if (!volumesDropdownContainer.contains(e.target)) {
+        dropdownMenu.style.display = "none";
+      }
+    });
+
+    volumesDropdownContainer.appendChild(showVolumesButton);
+    volumesDropdownContainer.appendChild(dropdownMenu);
+    seriesButtonsDiv.appendChild(volumesDropdownContainer);
     seriesButtonsDiv.appendChild(
       Interface.createButton("show-templates", "Templates", () => {
         Interface.showSeriesSection("templates");
@@ -410,10 +455,11 @@ class Series {
     // Add volumes section.
     const volumesDiv = Interface.createDiv("volumes");
     volumesDiv.style.display = "grid"; // none
-    const volumeSelectionDiv = Interface.createDiv();
-    volumeSelectionDiv.appendChild(document.createTextNode("Volume: "));
     const currentVolume = this.currentVolume();
 
+    const volumeButtonsDiv = Interface.createDiv("volume-buttons");
+
+    // Create volume dropdown
     const volumeSelect = Object.assign(document.createElement("select"), {
       id: "kfbc-volumes-list",
     });
@@ -421,26 +467,18 @@ class Series {
       Interface.displayVolume(volumeSelect, this)
     );
 
-    volumeSelect.append(...Object.entries(this.volumes).map(([volumeNumber, volume]) =>
-      Object.assign(document.createElement("option"), {
-        value: `volume${volumeNumber}`,
-        textContent: `Volume ${volumeNumber}`,
-        selected: currentVolume?.volumeNumber == volumeNumber,
-      })
-    ));
-
-    volumeSelectionDiv.appendChild(volumeSelect);
-
-    volumeSelectionDiv.appendChild(
-      Interface.createButton("add-new-volume", "➕ Add a volume", () => {
-        Interface.addNewVolume(this);
-      })
+    volumeSelect.append(
+      ...Object.entries(this.volumes).map(([volumeNumber, volume]) =>
+        Object.assign(document.createElement("option"), {
+          value: `volume${volumeNumber}`,
+          textContent: `Volume ${volumeNumber}`,
+          selected: currentVolume?.volumeNumber == volumeNumber,
+        })
+      )
     );
-    // TODO: Support removing a volume.
 
-    volumesDiv.appendChild(volumeSelectionDiv);
-
-    const volumeButtonsDiv = Interface.createDiv("volume-buttons");
+    // Add volume dropdown to navigation
+    volumeButtonsDiv.appendChild(volumeSelect);
 
     const volumeButtons = [
       {
@@ -483,9 +521,18 @@ class Series {
       },
     ];
 
-    volumeButtonsDiv.append(...volumeButtons.map(({ id, text, action, display }) =>
-      Interface.createButton(id, text, action, display || "")
-    ));
+    volumeButtonsDiv.append(
+      ...volumeButtons.map(({ id, text, action, display }) =>
+        Interface.createButton(id, text, action, display || "")
+      )
+    );
+
+    // Set the Volume button as active by default
+    const volumeButton = volumeButtonsDiv.querySelector("#kfbc-show-volume");
+    if (volumeButton) {
+      volumeButton.classList.add("active");
+    }
+
     volumesDiv.appendChild(volumeButtonsDiv);
 
     const volumesContainer = Interface.createDiv("volumes-container");
@@ -509,16 +556,21 @@ class Series {
 
     const templateDiv = Interface.createDiv("add-new-template-container");
     templateDiv.appendChild(document.createTextNode("Template: "));
-    const templatesListSelect = Object.assign(document.createElement("select"), {
-      id: "kfbc-templates-list",
-    });
-    
-    templatesListSelect.append(...Object.entries(this.templates).map(([templateName]) =>
-      Object.assign(document.createElement("option"), {
-        value: templateName.replaceAll(" ", ""),
-        textContent: templateName,
-      })
-    ));
+    const templatesListSelect = Object.assign(
+      document.createElement("select"),
+      {
+        id: "kfbc-templates-list",
+      }
+    );
+
+    templatesListSelect.append(
+      ...Object.entries(this.templates).map(([templateName]) =>
+        Object.assign(document.createElement("option"), {
+          value: templateName.replaceAll(" ", ""),
+          textContent: templateName,
+        })
+      )
+    );
     templatesListSelect.addEventListener("input", () => {
       const templateKey = `kfbc-template-${templatesListSelect.value}`;
       const templateName =
@@ -590,21 +642,21 @@ class Series {
     try {
       const filename = this.bookTitle;
       const text = JSON.stringify(this, null, 2); // Pretty print JSON
-      
+
       // Create and trigger download
       const element = Object.assign(document.createElement("a"), {
         href: `data:application/json;charset=utf-8,${encodeURIComponent(text)}`,
         download: `${filename}.json`,
-        style: { display: "none" }
+        style: { display: "none" },
       });
 
       document.body.appendChild(element);
       element.click();
       document.body.removeChild(element);
-      
+
       ErrorMessage.success("File downloaded successfully");
     } catch (error) {
-      ErrorMessage.handleError(error, 'Downloading series file');
+      ErrorMessage.handleError(error, "Downloading series file");
     }
   }
 
@@ -624,7 +676,7 @@ class Series {
 
       const storageKey = `${storagePrefix}${this.bookTitle}`;
       const serialized = JSON.stringify(this);
-      
+
       // Check if localStorage is available and has space
       if (typeof Storage === "undefined") {
         throw new Error("Local storage is not supported");
@@ -660,21 +712,23 @@ class Series {
       if (titleChanged) {
         this.deleteFromStorage(false);
       }
-      
+
       // Save to localStorage
       localStorage.setItem(storageKey, serialized);
-      
+
       if (titleChanged || isNewSeries) {
         // Add and select new book list entry
-        bookList.appendChild(Object.assign(document.createElement("option"), {
-          textContent: this.bookTitle,
-        }));
+        bookList.appendChild(
+          Object.assign(document.createElement("option"), {
+            textContent: this.bookTitle,
+          })
+        );
         bookList.value = this.bookTitle;
       }
 
       ErrorMessage.success("Series saved successfully");
     } catch (error) {
-      ErrorMessage.handleError(error, 'Saving series');
+      ErrorMessage.handleError(error, "Saving series");
     }
   }
 

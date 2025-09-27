@@ -20,7 +20,7 @@
 
 class Interface {
   /** Streamlined creation of div elements. */
-  static createDiv(id = "", display = "block") {
+  static createDiv(id = "", display = "flex") {
     const div = document.createElement("div");
     // TODO: Are any of these DIV IDs required, or can this be removed?
     if (id !== "") {
@@ -50,7 +50,7 @@ class Interface {
     // Set validation attributes using modern property assignment
     const optionsMap = {
       required: "required",
-      placeholder: "placeholder", 
+      placeholder: "placeholder",
       maxLength: "maxlength",
       min: "min",
       max: "max",
@@ -138,12 +138,16 @@ class Interface {
     const bookList = document.getElementById("kfbc-book-list");
 
     keys
-      .filter(key => key.startsWith(storagePrefix) && localStorage.getItem(key))
-      .forEach(key => {
+      .filter(
+        (key) => key.startsWith(storagePrefix) && localStorage.getItem(key)
+      )
+      .forEach((key) => {
         const value = JSON.parse(localStorage.getItem(key));
-        bookList.appendChild(Object.assign(document.createElement("option"), {
-          textContent: value.bookTitle,
-        }));
+        bookList.appendChild(
+          Object.assign(document.createElement("option"), {
+            textContent: value.bookTitle,
+          })
+        );
       });
   }
 
@@ -163,29 +167,37 @@ class Interface {
     if (volumes.childElementCount === 0) {
       return;
     }
-    volumes.querySelector('div[id="kfbc-series"]').style.display = "none";
-    volumes.querySelector('div[id="kfbc-volumes"]').style.display = "none";
-    volumes.querySelector('div[id="kfbc-templates"]').style.display = "none";
-    volumes.querySelector('div[id="kfbc-vocabulary"]').style.display = "none";
 
-    volumes
-      .querySelector('button[id="kfbc-show-series"]')
-      .style.removeProperty("color");
-    volumes
-      .querySelector('button[id="kfbc-show-volumes"]')
-      .style.removeProperty("color");
-    volumes
-      .querySelector('button[id="kfbc-show-templates"]')
-      .style.removeProperty("color");
-    volumes
-      .querySelector('button[id="kfbc-show-vocabulary"]')
-      .style.removeProperty("color");
+    // Hide all sections
+    const sections = ["series", "volumes", "templates", "vocabulary"];
+    sections.forEach((section) => {
+      const sectionElement = volumes.querySelector(`div[id="kfbc-${section}"]`);
+      if (sectionElement) {
+        sectionElement.style.display = "none";
+      }
+    });
 
-    volumes.querySelector(`div[id="kfbc-${sectionToShow}"]`).style.display =
-      "grid";
-    volumes.querySelector(
+    // Remove active class from all series buttons
+    const seriesButtons = volumes.querySelectorAll(
+      "#kfbc-series-buttons button"
+    );
+    seriesButtons.forEach((button) => button.classList.remove("active"));
+
+    // Show target section
+    const targetSection = volumes.querySelector(
+      `div[id="kfbc-${sectionToShow}"]`
+    );
+    if (targetSection) {
+      targetSection.style.display = "grid";
+    }
+
+    // Add active class to corresponding button
+    const targetButton = volumes.querySelector(
       `button[id="kfbc-show-${sectionToShow}"]`
-    ).style.color = "blue";
+    );
+    if (targetButton) {
+      targetButton.classList.add("active");
+    }
   }
 
   static showVolumeSection(sectionToShow, seriesREMOVEME) {
@@ -196,16 +208,27 @@ class Interface {
 
     // Hide all volume sections and add buttons
     const elementsToHide = [
-      ...["volume", "links", "chapters", "weeks"].map(name => 
-        document.querySelector(`div[id="kfbc-volume${volume.volumeNumber}"] div[name="kfbc-${name}"]`)
+      ...["volume", "links", "chapters", "weeks"].map((name) =>
+        document.querySelector(
+          `div[id="kfbc-volume${volume.volumeNumber}"] div[name="kfbc-${name}"]`
+        )
       ),
-      ...["kfbc-add-new-volume-link", "kfbc-add-new-chapter", "kfbc-add-new-week"]
-        .map(id => document.getElementById(id))
+      ...[
+        "kfbc-add-new-volume-link",
+        "kfbc-add-new-chapter",
+        "kfbc-add-new-week",
+      ].map((id) => document.getElementById(id)),
     ];
-    
+
     elementsToHide
-      .filter(element => element)
-      .forEach(element => element.style.display = "none");
+      .filter((element) => element)
+      .forEach((element) => (element.style.display = "none"));
+
+    // Remove active class from all volume buttons (excluding add buttons)
+    const volumeButtons = document.querySelectorAll(
+      '#kfbc-volume-buttons button:not([id*="add-"])'
+    );
+    volumeButtons.forEach((button) => button.classList.remove("active"));
 
     // Show appropriate add button and set display style
     const sectionConfig = {
@@ -225,7 +248,17 @@ class Interface {
     const targetElement = document.querySelector(
       `div[id="kfbc-volume${volume.volumeNumber}"] div[name="kfbc-${sectionToShow}"]`
     );
-    if (targetElement) targetElement.style.display = config.display;
+    if (targetElement) {
+      targetElement.style.display = config.display;
+    }
+
+    // Add active class to corresponding button
+    const targetButton = document.querySelector(
+      `button[id="kfbc-show-${sectionToShow}"]`
+    );
+    if (targetButton) {
+      targetButton.classList.add("active");
+    }
   }
 
   static allVolumes() {
@@ -291,6 +324,14 @@ class Interface {
     }
 
     this.showVolumeSection("volume");
+
+    // Ensure the Volume button is active by default when switching volumes
+    setTimeout(() => {
+      const volumeButton = document.querySelector("#kfbc-show-volume");
+      if (volumeButton && !volumeButton.classList.contains("active")) {
+        volumeButton.classList.add("active");
+      }
+    }, 50);
   }
 
   // TODO: When updating a chapter number, it needs to update in the dataset and the series object.
