@@ -76,9 +76,10 @@ let series = new Series('')
     let popup = document.createElement('div')
     popup.id = formId
     popup.innerHTML = `
-<p>Series: <select id="kfbc-book-list"><option hidden disabled selected value>Select Book/Series</option></select></p>
-
-<div id="kfbc-errors"></div>
+<div style="display: flex; gap: 1rem; margin-block: 1rem; height: 2rem;">
+  <div>Series: <select id="kfbc-book-list"><option hidden disabled selected value>Select Book/Series</option></select></div>
+  <div id="kfbc-errors"></div>
+</div>
 
 <div id="kfbc-layout">
 

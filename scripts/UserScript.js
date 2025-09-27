@@ -386,14 +386,25 @@ class Series {
   }
 
   static load(seriesTitle) {
-    // Load a blank entry if there is no title.
-    if (seriesTitle === "") {
+    try {
+      // Load a blank entry if there is no title.
+      if (seriesTitle === "") {
+        return this.fromJson({});
+      }
+
+      const stored = localStorage.getItem(`${storagePrefix}${seriesTitle}`);
+      if (!stored) {
+        console.warn(`No data found for series: ${seriesTitle}`);
+        return this.fromJson({});
+      }
+
+      const parsed = JSON.parse(stored);
+      return this.fromJson(parsed);
+    } catch (error) {
+      console.error('Failed to load series from storage:', error);
+      ErrorMessage.handleError(error, 'Loading series data');
       return this.fromJson({});
     }
-
-    return this.fromJson(
-      JSON.parse(localStorage.getItem(`${storagePrefix}${seriesTitle}`))
-    );
   }
 
   selectedVolume() {
@@ -576,7 +587,6 @@ class Series {
     const bookClubSelect = Object.assign(document.createElement("select"), {
       id: "kfbc-book-club",
       name: "bookClub",
-      value: this.bookClub,
     });
 
     bookClubOptions.forEach(({ value, text }) => {
@@ -587,6 +597,8 @@ class Series {
       bookClubSelect.appendChild(option);
     });
 
+    // Set the selected value after options are added
+    bookClubSelect.value = this.bookClub;
     bookClubSelect.addEventListener("input", this.syncValue(this));
     seriesDiv.appendChild(bookClubSelect);
 
@@ -746,17 +758,18 @@ class Series {
 
     const volumeSelect = Object.assign(document.createElement("select"), {
       id: "kfbc-volumes-list",
-      onchange: () => Interface.displayVolume(volumeSelect, this),
     });
+    volumeSelect.addEventListener("change", () =>
+      Interface.displayVolume(volumeSelect, this)
+    );
 
-    Object.entries(this.volumes).forEach(([volumeNumber, volume]) => {
-      const option = Object.assign(document.createElement("option"), {
+    volumeSelect.append(...Object.entries(this.volumes).map(([volumeNumber, volume]) =>
+      Object.assign(document.createElement("option"), {
         value: `volume${volumeNumber}`,
         textContent: `Volume ${volumeNumber}`,
         selected: currentVolume?.volumeNumber == volumeNumber,
-      });
-      volumeSelect.appendChild(option);
-    });
+      })
+    ));
 
     volumeSelectionDiv.appendChild(volumeSelect);
 
@@ -812,11 +825,9 @@ class Series {
       },
     ];
 
-    volumeButtons.forEach(({ id, text, action, display }) => {
-      volumeButtonsDiv.appendChild(
-        Interface.createButton(id, text, action, display || "")
-      );
-    });
+    volumeButtonsDiv.append(...volumeButtons.map(({ id, text, action, display }) =>
+      Interface.createButton(id, text, action, display || "")
+    ));
     volumesDiv.appendChild(volumeButtonsDiv);
 
     const volumesContainer = Interface.createDiv("volumes-container");
@@ -840,14 +851,16 @@ class Series {
 
     const templateDiv = Interface.createDiv("add-new-template-container");
     templateDiv.appendChild(document.createTextNode("Template: "));
-    const templatesListSelect = document.createElement("select");
-    templatesListSelect.id = "kfbc-templates-list";
-    for (const [templateName, template] of Object.entries(this.templates)) {
-      const templateOption = document.createElement("option");
-      templateOption.value = templateName.replaceAll(" ", "");
-      templateOption.textContent = templateName;
-      templatesListSelect.appendChild(templateOption);
-    }
+    const templatesListSelect = Object.assign(document.createElement("select"), {
+      id: "kfbc-templates-list",
+    });
+    
+    templatesListSelect.append(...Object.entries(this.templates).map(([templateName]) =>
+      Object.assign(document.createElement("option"), {
+        value: templateName.replaceAll(" ", ""),
+        textContent: templateName,
+      })
+    ));
     templatesListSelect.addEventListener("input", () => {
       const templateKey = `kfbc-template-${templatesListSelect.value}`;
       const templateName =
@@ -911,78 +924,99 @@ class Series {
   download() {
     ErrorMessage.clear();
 
-    let filename = this.bookTitle;
-    if (!filename) {
-      ErrorMessage.set("Cannot save without a series title.");
+    if (!this.bookTitle) {
+      ErrorMessage.error("Cannot save without a series title.");
       return;
     }
 
-    let text = JSON.stringify(this);
+    try {
+      const filename = this.bookTitle;
+      const text = JSON.stringify(this, null, 2); // Pretty print JSON
+      
+      // Create and trigger download
+      const element = Object.assign(document.createElement("a"), {
+        href: `data:application/json;charset=utf-8,${encodeURIComponent(text)}`,
+        download: `${filename}.json`,
+        style: { display: "none" }
+      });
 
-    let element = document.createElement("a");
-    element.setAttribute(
-      "href",
-      `data:application/json;charset=utf-8,${encodeURIComponent(text)}`
-    );
-    element.setAttribute("download", `${filename}.json`);
-
-    element.style.display = "none";
-    document.body.appendChild(element);
-
-    element.click();
-
-    document.body.removeChild(element);
+      document.body.appendChild(element);
+      element.click();
+      document.body.removeChild(element);
+      
+      ErrorMessage.success("File downloaded successfully");
+    } catch (error) {
+      ErrorMessage.handleError(error, 'Downloading series file');
+    }
   }
 
   save() {
     ErrorMessage.clear();
 
     if (!this.bookTitle) {
-      ErrorMessage.set("Cannot save without a series title.");
+      ErrorMessage.error("Cannot save without a series title.");
       return;
     }
 
-    const bookList = document.getElementById("kfbc-book-list");
+    try {
+      const bookList = document.getElementById("kfbc-book-list");
+      if (!bookList) {
+        throw new Error("Book list element not found");
+      }
 
-    let storageKey = storagePrefix + this.bookTitle;
-    localStorage.setItem(storageKey, JSON.stringify(this));
+      const storageKey = `${storagePrefix}${this.bookTitle}`;
+      const serialized = JSON.stringify(this);
+      
+      // Check if localStorage is available and has space
+      if (typeof Storage === "undefined") {
+        throw new Error("Local storage is not supported");
+      }
 
-    // Add a new entry to the dropdown list.
-    const isNewSeries = bookList.selectedIndex === 0;
-    if (isNewSeries) {
-      let listAlreadyContainsBook = false;
-      for (let i = 0; i < bookList.length; ++i) {
-        if (bookList[i].value === this.bookTitle) {
-          listAlreadyContainsBook = true;
-          break;
+      // Add a new entry to the dropdown list.
+      const isNewSeries = bookList.selectedIndex === 0;
+      if (isNewSeries) {
+        let listAlreadyContainsBook = false;
+        for (let i = 0; i < bookList.length; ++i) {
+          if (bookList[i].value === this.bookTitle) {
+            listAlreadyContainsBook = true;
+            break;
+          }
+        }
+        if (listAlreadyContainsBook) {
+          const response = confirm(
+            "There is already an entry for this book/series stored in the browser.  This entry will be replaced by the displayed book/series."
+          );
+          if (response) {
+            bookList.value = this.bookTitle;
+          } else {
+            ErrorMessage.warning("Save to browser cancelled.");
+            return;
+          }
         }
       }
-      if (listAlreadyContainsBook) {
-        const response = confirm(
-          "There is already an entry for this book/series stored in the browser.  This entry will be replaced by the displayed book/series."
-        );
-        if (response) {
-          bookList.value = this.bookTitle;
-        } else {
-          ErrorMessage.set("Save to browser cancelled.");
-          return;
-        }
+
+      const titleChanged =
+        bookList.selectedIndex !== 0 && bookList.value !== this.bookTitle;
+
+      // If the title changed, delete the old entry and update the book list.
+      if (titleChanged) {
+        this.deleteFromStorage(false);
       }
-    }
+      
+      // Save to localStorage
+      localStorage.setItem(storageKey, serialized);
+      
+      if (titleChanged || isNewSeries) {
+        // Add and select new book list entry
+        bookList.appendChild(Object.assign(document.createElement("option"), {
+          textContent: this.bookTitle,
+        }));
+        bookList.value = this.bookTitle;
+      }
 
-    const titleChanged =
-      bookList.selectedIndex !== 0 && bookList.value !== this.bookTitle;
-
-    // If the title changed, delete the old entry and update the book list.
-    if (titleChanged) {
-      this.deleteFromStorage(false);
-    }
-    if (titleChanged || isNewSeries) {
-      // Add and select new book list entry
-      const bookEntry = document.createElement("option");
-      bookEntry.textContent = this.bookTitle;
-      bookList.appendChild(bookEntry);
-      bookList.value = this.bookTitle;
+      ErrorMessage.success("Series saved successfully");
+    } catch (error) {
+      ErrorMessage.handleError(error, 'Saving series');
     }
   }
 
@@ -1039,6 +1073,14 @@ class SyncUtils {
   static createSyncHandler(object, validator = null) {
     return function () {
       try {
+        if (!object || typeof object !== 'object') {
+          throw new Error('Invalid target object for sync handler');
+        }
+
+        if (!this.name) {
+          throw new Error('Input element missing name attribute');
+        }
+
         let newValue = this.value;
 
         if (validator) {
@@ -1052,11 +1094,26 @@ class SyncUtils {
 
         if (validator) {
           this.classList.add("kfbc-input-success");
-          setTimeout(() => this.classList.remove("kfbc-input-success"), 2000);
+          setTimeout(() => {
+            try {
+              this.classList.remove("kfbc-input-success");
+            } catch (e) {
+              // Element might have been removed from DOM
+              console.warn('Could not remove success class - element may be removed');
+            }
+          }, 2000);
         }
       } catch (error) {
         console.error("Error updating value:", error);
-        Validators.showError(this, "Failed to update value");
+        const errorMessage = error.message || "Failed to update value";
+        
+        if (typeof Validators !== 'undefined' && Validators.showError) {
+          Validators.showError(this, errorMessage);
+        } else {
+          // Fallback error display
+          this.style.borderColor = 'red';
+          this.title = errorMessage;
+        }
       }
     };
   }
@@ -1081,11 +1138,30 @@ class SyncUtils {
   static createCheckboxSyncHandler(object) {
     return function () {
       try {
-        Validators.clearError(this);
+        if (!object || typeof object !== 'object') {
+          throw new Error('Invalid target object for checkbox sync handler');
+        }
+
+        if (!this.name) {
+          throw new Error('Checkbox element missing name attribute');
+        }
+
+        if (typeof Validators !== 'undefined' && Validators.clearError) {
+          Validators.clearError(this);
+        }
+        
         object[this.name] = this.checked;
       } catch (error) {
         console.error("Error updating checked state:", error);
-        Validators.showError(this, "Failed to update checkbox");
+        const errorMessage = error.message || "Failed to update checkbox";
+        
+        if (typeof Validators !== 'undefined' && Validators.showError) {
+          Validators.showError(this, errorMessage);
+        } else {
+          // Fallback error display
+          this.style.borderColor = 'red';
+          this.title = errorMessage;
+        }
       }
     };
   }
@@ -1662,33 +1738,28 @@ class Interface {
     type = "text",
     options = {}
   ) {
-    const input = document.createElement("input");
-    input.setAttribute("id", `kfbc-${id}`);
-    input.setAttribute("name", name);
-    input.setAttribute("type", type);
+    // Create input with basic properties
+    const input = Object.assign(document.createElement("input"), {
+      id: `kfbc-${id}`,
+      name,
+      type,
+      ...(type === "checkbox" ? { checked: value } : { value }),
+    });
 
-    if (type === "checkbox") {
-      input.checked = value;
-    } else {
-      input.value = value;
-    }
+    // Set validation attributes using modern property assignment
+    const optionsMap = {
+      required: "required",
+      placeholder: "placeholder", 
+      maxLength: "maxlength",
+      min: "min",
+      max: "max",
+    };
 
-    // Add validation attributes if provided
-    if (options.required) {
-      input.setAttribute("required", "required");
-    }
-    if (options.placeholder) {
-      input.setAttribute("placeholder", options.placeholder);
-    }
-    if (options.maxLength) {
-      input.setAttribute("maxlength", options.maxLength);
-    }
-    if (options.min !== undefined) {
-      input.setAttribute("min", options.min);
-    }
-    if (options.max !== undefined) {
-      input.setAttribute("max", options.max);
-    }
+    Object.entries(options)
+      .filter(([key, val]) => optionsMap[key] && val !== undefined)
+      .forEach(([key, val]) => {
+        input.setAttribute(optionsMap[key], val === true ? key : val);
+      });
 
     // Store the original handler for potential replacement
     input._originalHandler = inputHandler;
@@ -1707,10 +1778,10 @@ class Interface {
 
   /** Streamlined creation of label elements. */
   static createLabel(forId, text) {
-    const label = document.createElement("label");
-    label.setAttribute("for", `kfbc-${forId}`);
-    label.textContent = text;
-    return label;
+    return Object.assign(document.createElement("label"), {
+      htmlFor: `kfbc-${forId}`,
+      textContent: text,
+    });
   }
 
   /** Streamlined creation of button elements. */
@@ -1718,8 +1789,8 @@ class Interface {
     const button = Object.assign(document.createElement("button"), {
       id: `kfbc-${id}`,
       textContent: text,
-      onclick: inputHandler,
     });
+    button.addEventListener("click", inputHandler);
     button.classList.add("btn", "btn-icon-text", "btn-primary", "create");
     if (display) button.style.display = display;
     return button;
@@ -1765,19 +1836,14 @@ class Interface {
     const keys = Object.keys(localStorage);
     const bookList = document.getElementById("kfbc-book-list");
 
-    for (let key of keys) {
-      if (!key.startsWith(storagePrefix)) {
-        continue;
-      }
-      if (localStorage.getItem(key) == null) {
-        continue;
-      }
-      const value = JSON.parse(localStorage.getItem(key));
-
-      const bookEntry = document.createElement("option");
-      bookEntry.textContent = value.bookTitle;
-      bookList.appendChild(bookEntry);
-    }
+    keys
+      .filter(key => key.startsWith(storagePrefix) && localStorage.getItem(key))
+      .forEach(key => {
+        const value = JSON.parse(localStorage.getItem(key));
+        bookList.appendChild(Object.assign(document.createElement("option"), {
+          textContent: value.bookTitle,
+        }));
+      });
   }
 
   static refreshButtons() {
@@ -1827,24 +1893,18 @@ class Interface {
       .value.replace("volume", "");
     const volume = series.volumes[volumeNumber];
 
-    // Hide all volume sections
-    ["volume", "links", "chapters", "weeks"].forEach((name) => {
-      const element = document.querySelector(
-        `div[id="kfbc-volume${volume.volumeNumber}"] div[name="kfbc-${name}"]`
-      );
-      if (element) element.style.display = "none";
-    });
-
-    // Hide all add buttons
-    const addButtons = [
-      "kfbc-add-new-volume-link",
-      "kfbc-add-new-chapter",
-      "kfbc-add-new-week",
+    // Hide all volume sections and add buttons
+    const elementsToHide = [
+      ...["volume", "links", "chapters", "weeks"].map(name => 
+        document.querySelector(`div[id="kfbc-volume${volume.volumeNumber}"] div[name="kfbc-${name}"]`)
+      ),
+      ...["kfbc-add-new-volume-link", "kfbc-add-new-chapter", "kfbc-add-new-week"]
+        .map(id => document.getElementById(id))
     ];
-    addButtons.forEach((id) => {
-      const button = document.getElementById(id);
-      if (button) button.style.display = "none";
-    });
+    
+    elementsToHide
+      .filter(element => element)
+      .forEach(element => element.style.display = "none");
 
     // Show appropriate add button and set display style
     const sectionConfig = {
@@ -1873,9 +1933,12 @@ class Interface {
 
   /** Returns the current volume's container element. */
   static currentVolume() {
-    return Array.from(this.allVolumes()).find(
-      (element) => element.style.display !== "none"
-    );
+    for (const element of this.allVolumes()) {
+      if (element.style.display !== "none") {
+        return element;
+      }
+    }
+    return null;
   }
 
   static addNewVolume(series) {
@@ -1918,13 +1981,13 @@ class Interface {
 
   /** Hide all volumes except for the one to show. */
   static displayVolume(volumeList, series) {
-    Array.from(this.allVolumes()).forEach((element) => {
+    for (const element of this.allVolumes()) {
       const isSelected = volumeList.value === element.id.replace("kfbc-", "");
       element.style.display = isSelected ? "" : "none";
       if (isSelected) {
         series.selectedVolumeNumber = element.id.replace("kfbc-volume", "");
       }
-    });
+    }
 
     this.showVolumeSection("volume");
   }
@@ -2036,7 +2099,7 @@ class Interface {
     }
 
     // Remove from the template list.
-    for (var i = 0; i < templatesList.length; i++) {
+    for (let i = 0; i < templatesList.length; i++) {
       if (templatesList.options[i].selected) {
         templatesList.remove(i);
         break;
@@ -2121,15 +2184,98 @@ class Chapter {
 /* eslint-disable no-unused-vars */
 
 class ErrorMessage {
-  static set (message) {
-    if (message !== '') {
-      message = `Error: ${message}`
-    }
+  static errorTypes = {
+    ERROR: 'error',
+    WARNING: 'warning', 
+    INFO: 'info',
+    SUCCESS: 'success'
+  };
 
-    document.getElementById('kfbc-errors').textContent = message
+  static set(message, type = this.errorTypes.ERROR) {
+    try {
+      const errorElement = document.getElementById('kfbc-errors');
+      if (!errorElement) {
+        console.error('Error display element not found');
+        return;
+      }
+
+      if (message !== '') {
+        const prefixes = {
+          [this.errorTypes.ERROR]: 'Error: ',
+          [this.errorTypes.WARNING]: 'Warning: ',
+          [this.errorTypes.INFO]: 'Info: ',
+          [this.errorTypes.SUCCESS]: 'Success: '
+        };
+        message = `${prefixes[type] || prefixes[this.errorTypes.ERROR]}${message}`;
+      }
+
+      errorElement.textContent = message;
+      
+      // Add appropriate CSS classes for styling
+      errorElement.className = `kfbc-message kfbc-message-${type}`;
+      
+      // Auto-clear success messages after 5 seconds
+      if (type === this.errorTypes.SUCCESS) {
+        setTimeout(() => this.clear(), 5000);
+      }
+    } catch (error) {
+      console.error('Failed to set error message:', error);
+    }
   }
-  static clear () {
-    document.getElementById('kfbc-errors').textContent = ''
+
+  static clear() {
+    try {
+      const errorElement = document.getElementById('kfbc-errors');
+      if (errorElement) {
+        errorElement.textContent = '';
+        errorElement.className = '';
+      }
+    } catch (error) {
+      console.error('Failed to clear error message:', error);
+    }
+  }
+
+  static success(message) {
+    this.set(message, this.errorTypes.SUCCESS);
+  }
+
+  static warning(message) {
+    this.set(message, this.errorTypes.WARNING);
+  }
+
+  static info(message) {
+    this.set(message, this.errorTypes.INFO);
+  }
+
+  static error(message) {
+    this.set(message, this.errorTypes.ERROR);
+  }
+
+  /**
+   * Handles and displays errors from async operations
+   * @param {Error} error - The error object
+   * @param {string} context - Context where the error occurred
+   */
+  static handleError(error, context = 'Unknown operation') {
+    const message = error?.message || 'An unknown error occurred';
+    console.error(`Error in ${context}:`, error);
+    this.error(`${context}: ${message}`);
+  }
+
+  /**
+   * Safely executes an async operation with error handling
+   * @param {Function} operation - Async function to execute
+   * @param {string} context - Context description for error reporting
+   * @returns {Promise} The operation result or null if failed
+   */
+  static async safeExecute(operation, context = 'Operation') {
+    try {
+      const result = await operation();
+      return result;
+    } catch (error) {
+      this.handleError(error, context);
+      return null;
+    }
   }
 }
 
@@ -2146,14 +2292,22 @@ class Macro {
   // TODO: Lock the guidelines sheet.
   // TODO: Support an option for whether or not to include the title row.
 
-  static copySheetsMacro(series) {
-    navigator.clipboard.writeText('');
-    ErrorMessage.clear();
+  static async copySheetsMacro(series) {
+    try {
+      // Clear clipboard first
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText("");
+      }
+      ErrorMessage.clear();
 
-    const currentVolume = series.nextVolume();
+      const currentVolume = series.nextVolume();
+      if (!currentVolume) {
+        ErrorMessage.error("No volume available for macro generation.");
+        return;
+      }
 
-    const macroSections = [
-      `var workbook = SpreadsheetApp.getActive();
+      const macroSections = [
+        `var workbook = SpreadsheetApp.getActive();
 
 // Delete existing sheets except for the first sheet
 var sheets = workbook.getSheets();
@@ -2162,22 +2316,43 @@ for (i = 1; i < sheets.length; i++) {
 }
 sheets[0].setName('Remove Me');`,
 
-      // Generate chapter sheets
-      ...Object.entries(currentVolume.chapters).map(([chapterKey, chapter]) => {
-        const prefix = series.chapterNumberPrefix ?? 'Chapter ';
-        const chapterNumber = prefix + chapterKey + series.chapterNumberSuffix;
-        return this.insertChapterSheet(chapter, chapterNumber, series.vocabularySheet);
-      }),
+        // Generate chapter sheets
+        ...Object.entries(currentVolume.chapters).map(([chapterKey, chapter]) => {
+          const prefix = series.chapterNumberPrefix ?? "Chapter ";
+          const chapterNumber = `${prefix}${chapterKey}${series.chapterNumberSuffix}`;
+          return this.insertChapterSheet(
+            chapter,
+            chapterNumber,
+            series.vocabularySheet
+          );
+        }),
 
-      this.insertGuidelinesSheet(),
+        this.insertGuidelinesSheet(),
 
-      `// Remove the initial sheet.
-workbook.deleteSheet(SpreadsheetApp.getActive().getSheetByName('Remove Me'));`
-    ];
+        `// Remove the initial sheet.
+workbook.deleteSheet(SpreadsheetApp.getActive().getSheetByName('Remove Me'));`,
+      ];
 
-    const macroCode = macroSections.join('\n\n');
-    navigator.clipboard.writeText(macroCode);
-    console.log(macroCode);
+      const macroCode = macroSections.join("\n\n");
+      
+      // Copy to clipboard
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(macroCode);
+      } else {
+        // Fallback for older browsers
+        const textArea = document.createElement('textarea');
+        textArea.value = macroCode;
+        document.body.appendChild(textArea);
+        textArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textArea);
+      }
+      
+      console.log(macroCode);
+      ErrorMessage.success("Macro copied to clipboard successfully");
+    } catch (error) {
+      ErrorMessage.handleError(error, 'Generating sheets macro');
+    }
   }
 
   static insertChapterSheet(chapter, chapterNumber, vocabularySheet) {
@@ -2193,7 +2368,7 @@ chapterSheet.setColumnWidth(3, 350);
 chapterSheet.setColumnWidth(4, 50);
 chapterSheet.setColumnWidth(5, 570);
 
-var currentRow = 1;`
+var currentRow = 1;`,
     ];
 
     if (vocabularySheet.showTitleRow) {
@@ -2233,116 +2408,122 @@ chapterSheet.getRange(currentRow, 1, chapterSheet.getMaxRows() - currentRow, 2)
     if (vocabularySheet.useBanding) {
       sections.push(this.insertBanding(firstRow - 1, firstRow));
     }
-    
-    sections.push(this.insertConditionalFormatting(firstRow, lastRow, vocabularySheet));
 
-    return sections.join('\n\n');
+    sections.push(
+      this.insertConditionalFormatting(firstRow, lastRow, vocabularySheet)
+    );
+
+    return sections.join("\n\n");
   }
 
-  static insertBanding (firstRow, lastRow) {
-    let banding = ''
+  static insertBanding(firstRow, lastRow) {
+    let banding = "";
     // TODO: Properly handle column letters.
     banding += `
 
-chapterSheet.getRange('A` + firstRow + `:E` + lastRow + `')
+chapterSheet.getRange('A${firstRow}:E${lastRow}')
   .applyRowBanding(SpreadsheetApp.BandingTheme.LIGHT_GREY)
-`
+`;
 
-    return banding
+    return banding;
   }
 
-  static insertConditionalFormatting (firstRow, lastRow, vocabularySheet) {
-    let conditionalFormatting = ''
+  static insertConditionalFormatting(firstRow, lastRow, vocabularySheet) {
+    let conditionalFormatting = "";
     conditionalFormatting += `
 var conditionalFormatRules = chapterSheet.getConditionalFormatRules();
-`
+`;
     // TODO: Allow selecting which conditional formatting to use.
-    if (vocabularySheet.colorUnsureUnknown) { // use unknown and unsure row colors
-      conditionalFormatting += Macro.insertUnsureAndUnknownConditionalFormatting(firstRow, lastRow)
+    if (vocabularySheet.colorUnsureUnknown) {
+      // use unknown and unsure row colors
+      conditionalFormatting +=
+        Macro.insertUnsureAndUnknownConditionalFormatting(firstRow, lastRow);
     }
-    if (vocabularySheet.colorPageNumbers) { // use pastel page numbers
-      conditionalFormatting += Macro.insertPastelPageNumbersConditionalFormatting(firstRow, lastRow)
+    if (vocabularySheet.colorPageNumbers) {
+      // use pastel page numbers
+      conditionalFormatting +=
+        Macro.insertPastelPageNumbersConditionalFormatting(firstRow, lastRow);
     }
     conditionalFormatting += `
 chapterSheet.setConditionalFormatRules(conditionalFormatRules);
-`
+`;
 
-    return conditionalFormatting
+    return conditionalFormatting;
   }
 
-  static insertUnsureAndUnknownConditionalFormatting (firstRow, lastRow) {
-  // TODO: Find a better way to handle column letters.
-    let kanjiColumn = 'A'
-    let kanaColumn = 'B'
-    let englishColumn = 'C'
-    let pageColumn = 'D'
-    let notesColumn = 'E'
+  static insertUnsureAndUnknownConditionalFormatting(firstRow, lastRow) {
+    // TODO: Find a better way to handle column letters.
+    let kanjiColumn = "A";
+    let kanaColumn = "B";
+    let englishColumn = "C";
+    let pageColumn = "D";
+    let notesColumn = "E";
 
     return `
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('` + kanjiColumn + firstRow + `:` + notesColumn + lastRow + `')])
-  .whenFormulaSatisfied('=AND(ISTEXT($` + kanaColumn + firstRow + `),ISBLANK($` + englishColumn + firstRow + `),ISNUMBER($` + pageColumn + firstRow + `))')
+  .setRanges([chapterSheet.getRange('${kanjiColumn}${firstRow}:${notesColumn}${lastRow}')])
+  .whenFormulaSatisfied('=AND(ISTEXT($${kanaColumn}${firstRow}),ISBLANK($${englishColumn}${firstRow}),ISNUMBER($${pageColumn}${firstRow}))')
   .setBackground('#E06666')
   .build());
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('` + kanjiColumn + firstRow + `:` + notesColumn + lastRow + `')])
-  .whenFormulaSatisfied('=SEARCH("unsure",$` + notesColumn + firstRow + `,1)')
+  .setRanges([chapterSheet.getRange('${kanjiColumn}${firstRow}:${notesColumn}${lastRow}')])
+  .whenFormulaSatisfied('=SEARCH("unsure",$${notesColumn}${firstRow},1)')
   .setBackground('#FFD966')
   .build());
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('` + kanjiColumn + firstRow + `:` + notesColumn + lastRow + `')])
-  .whenFormulaSatisfied('=AND(ISTEXT($` + kanjiColumn + firstRow + `),ISBLANK($` + kanaColumn + firstRow + `),ISNUMBER($` + pageColumn + firstRow + `))')
+  .setRanges([chapterSheet.getRange('${kanjiColumn}${firstRow}:${notesColumn}${lastRow}')])
+  .whenFormulaSatisfied('=AND(ISTEXT($${kanjiColumn}${firstRow}),ISBLANK($${kanaColumn}${firstRow}),ISNUMBER($${pageColumn}${firstRow}))')
   .setBackground('#E06666')
   .build());
-`
+`;
   }
 
-  static insertPastelPageNumbersConditionalFormatting (firstRow, lastRow) {
+  static insertPastelPageNumbersConditionalFormatting(firstRow, lastRow) {
     return `
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
   .whenCellEmpty()
   .build());
 
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
-  .whenFormulaSatisfied('=MOD(count(unique($D$` + firstRow + `:D` + firstRow + `)),6)=1')
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
+  .whenFormulaSatisfied('=MOD(count(unique($D$${firstRow}:D${firstRow})),6)=1')
   .setBackground('#F4CCCC')
   .build());
 
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
-  .whenFormulaSatisfied('=MOD(count(unique($D$` + firstRow + `:D` + firstRow + `)),6)=2')
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
+  .whenFormulaSatisfied('=MOD(count(unique($D$${firstRow}:D${firstRow})),6)=2')
   .setBackground('#FCE5CD')
   .build());
 
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
-  .whenFormulaSatisfied('=MOD(count(unique($D$` + firstRow + `:D` + firstRow + `)),6)=3')
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
+  .whenFormulaSatisfied('=MOD(count(unique($D$${firstRow}:D${firstRow})),6)=3')
   .setBackground('#FFF2CC')
   .build());
 
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
-  .whenFormulaSatisfied('=MOD(count(unique($D$` + firstRow + `:D` + firstRow + `)),6)=4')
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
+  .whenFormulaSatisfied('=MOD(count(unique($D$${firstRow}:D${firstRow})),6)=4')
   .setBackground('#D9EAD3')
   .build());
 
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
-  .whenFormulaSatisfied('=MOD(count(unique($D$` + firstRow + `:D` + firstRow + `)),6)=5')
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
+  .whenFormulaSatisfied('=MOD(count(unique($D$${firstRow}:D${firstRow})),6)=5')
   .setBackground('#D0E0E3')
   .build());
 
 conditionalFormatRules.push(SpreadsheetApp.newConditionalFormatRule()
-  .setRanges([chapterSheet.getRange('D` + firstRow + `:D` + lastRow + `')])
-  .whenFormulaSatisfied('=MOD(count(unique($D$` + firstRow + `:D` + firstRow + `)),6)=0')
+  .setRanges([chapterSheet.getRange('D${firstRow}:D${lastRow}')])
+  .whenFormulaSatisfied('=MOD(count(unique($D$${firstRow}:D${firstRow})),6)=0')
   .setBackground('#D9D2E9')
   .build());
-`
+`;
   }
 
-  static insertGuidelinesSheet () {
+  static insertGuidelinesSheet() {
     let guidelinesSheetMacroCode = `
 // Create the guidelines sheet.
 guidelinesSheet = workbook.insertSheet('Guidelines', 1);
@@ -2403,9 +2584,9 @@ guidelinesSheet.getRange(11, 1).setRichTextValue(SpreadsheetApp.newRichTextValue
 var protection = guidelinesSheet
   .protect()
   .setDescription('Guidelines');
-`
+`;
 
-    return guidelinesSheetMacroCode
+    return guidelinesSheetMacroCode;
   }
 }
 
@@ -2420,355 +2601,429 @@ var protection = guidelinesSheet
 // TODO: need template dropdowns to update when adding/deleting a template
 
 class Template {
-
   static simulateButtonClick(buttonElement, title, body) {
     // Trigger the button click.
-    buttonElement.click()
+    buttonElement.click();
 
     // Set up a MutationObserver to watch for the created textarea.
-    var observer = new MutationObserver(function(mutations) {
-      mutations.forEach(function(mutation) {
-        if (!document.querySelector('textarea[id^="ember"].d-editor-input')) {
-          return
-        }
-
+    let observer = new MutationObserver((mutations) => {
+      if (document.querySelector('textarea[id^="ember"].d-editor-input')) {
         // Disconnect the observer once the textarea is created.
-        observer.disconnect()
+        observer.disconnect();
 
         if (title !== null) {
-          Template.copySubjectToReplyBox(title)
+          Template.copySubjectToReplyBox(title);
         }
-        Template.copyTextToClipboardOrReplyBox(body)
-
-      })
-    })
+        Template.copyTextToClipboardOrReplyBox(body);
+      }
+    });
 
     // Start observing changes in the body
-    observer.observe(document.body, { childList: true, subtree: true })
+    observer.observe(document.body, { childList: true, subtree: true });
   }
 
   static openButtonAndPopulate(title, body) {
-
     // If there is a textarea already, use it.
     if (Template.copyTextToClipboardOrReplyBox(body)) {
-      Template.copySubjectToReplyBox(title)
-      return
+      Template.copySubjectToReplyBox(title);
+      return;
     }
 
     // Open a new thread if possible.
-    const newThreadButton = document.querySelector('#create-topic')
+    const newThreadButton = document.querySelector("#create-topic");
     if (newThreadButton !== null) {
-      Template.simulateButtonClick(
-        newThreadButton,
-        title,
-        body)
-      return
+      Template.simulateButtonClick(newThreadButton, title, body);
+      return;
     }
 
     // Open a new reply if possible.
-    const replyButton = document.querySelector('.reply-to-post')
+    const replyButton = document.querySelector(".reply-to-post");
     if (replyButton !== null) {
-      Template.simulateButtonClick(
-        replyButton,
-        null,
-        body)
-      return
+      Template.simulateButtonClick(replyButton, null, body);
+      return;
     }
-
   }
 
-  static copySubjectToReplyBox (template) {
+  static copySubjectToReplyBox(template) {
     // If this is on a Discourse forum and there is an open post textbox, replace the subject with the template text.  Otherwise, do nothing.
 
-    const discourseTopicTitleTextbox = document.querySelector('#reply-title')
+    const discourseTopicTitleTextbox = document.querySelector("#reply-title");
     if (discourseTopicTitleTextbox === null) {
-      return
+      return;
     }
 
-    discourseTopicTitleTextbox.value = template
+    discourseTopicTitleTextbox.value = template;
   }
 
-  static copyTextToClipboardOrReplyBox (template) {
+  static async copyTextToClipboardOrReplyBox(template) {
     // If this is on a Discourse forum and there is an open post textbox, replace its contents with the template text.  Otherwise, copy text to clipboard.
 
-    const discourseTextArea = document.querySelector('textarea[id^="ember"].d-editor-input')
-    if (discourseTextArea === null) {
-      navigator.clipboard.writeText(template)
-      return false
-    }
+    try {
+      const discourseTextArea = document.querySelector(
+        'textarea[id^="ember"].d-editor-input'
+      );
 
-    discourseTextArea.value = template
-    discourseTextArea.dispatchEvent(new Event('input', { bubbles: true }))
-
-    return true
-  }
-
-  static copyVolumeThread(series) {
-    navigator.clipboard.writeText('');
-    ErrorMessage.clear();
-
-    const currentVolume = series.nextVolume();
-    if (!currentVolume) {
-      ErrorMessage.set("Add the next volume and its first week's start date to copy template.");
-      return;
-    }
-
-    let template = series.templates[currentVolume.volumeTemplate];
-    if (!template) {
-      ErrorMessage.set('A volume template needs to be selected first.');
-      return;
-    }
-
-    const startDate = currentVolume.startDate();
-    const replacements = {
-      '{Book Title}': series.bookTitle,
-      '{Book Image}': currentVolume.coverImage,
-      '{Volume Number}': currentVolume.volumeNumber,
-      '{Series Home Link}': `https://community.wanikani.com/t/${series.seriesHomeThread}`
-    };
-
-    if (isDate(startDate)) {
-      const dateObj = new Date(startDate);
-      replacements['{Volume Start Date}'] = startDate;
-      replacements['{Volume Start Timestamp}'] = `[date=${dateObj.toISOString().split('T')[0]} timezone="Japan"]`;
-    }
-
-    // Apply basic replacements
-    Object.entries(replacements).forEach(([key, value]) => {
-      template = template.replaceAll(key, value);
-    });
-
-    // Apply specialized formatting
-    template = this.formatVolumeThreadJoin(template, series);
-    template = this.formatVolumeThreadWhereToBuy(template);
-    template = this.formatVolumeThreadReadingSchedule(template, currentVolume.weeks, currentVolume.chapters, series.shortDateFormat);
-    template = this.formatVolumeThreadVocabularyList(template, currentVolume);
-    template = this.formatVolumeThreadDiscussionRules(template);
-
-    this.openButtonAndPopulate(`${series.bookTitle} Volume ${currentVolume.volumeNumber}`, template);
-  }
-
-  static copyWeekThread (series) {
-    navigator.clipboard.writeText('')
-    ErrorMessage.clear()
-
-    let currentVolume = series.currentVolume()
-    if (currentVolume === null) {
-      console.log('Could not find current volume.')
-      return
-    }
-
-    // Determine the current week based on the date.  The week's start date should be between "today - 6 days" and "today + 6 days".
-    let currentWeek = currentVolume.currentWeek()
-
-    if (currentWeek === undefined) {
-    // It's possible this is the first week of a new volume.
-      currentVolume = series.nextVolume()
-      currentWeek = currentVolume.currentWeek()
-    }
-
-    if (currentWeek === undefined) {
-    // TODO: Show an error message about being unable to determine the week?  Or else ask for week number?
-      console.log('Could not find current week.')
-      return
-    }
-
-    const weekChapters = []
-    for (const chapterKey in currentVolume.chapters) {
-      if (!currentWeek.chapters.includes(chapterKey)) {
-        continue
-      }
-      weekChapters.push(chapterKey)
-    }
-    // If there are no chapters defined, get the chapter numbers from the week definition.
-    if (weekChapters.length === 0) {
-      for (const weekKey in currentWeek.chapters) {
-        weekChapters.push(currentWeek.chapters[weekKey])
-      }
-    }
-
-    let template = series.templates[currentVolume.weeklyTemplate]
-    if (undefined === template) {
-      ErrorMessage.set('A weekly template needs to be selected first.')
-      return
-    }
-
-    let chaptersText = ''
-
-    // TODO: Is this necessary?
-    if (series.chapterNumberPrefix === null) {
-      series.chapterNumberPrefix = ''
-    }
-    if (series.chapterNumberSuffix === null) {
-      series.chapterNumberSuffix = ''
-    }
-
-    switch (weekChapters.length) {
-      case 0:
-        break
-      case 1:
-        chaptersText = ((series.chapterNumberPrefix === '') ? 'Chapter ' : series.chapterNumberPrefix) + weekChapters[0] + series.chapterNumberSuffix
-        // TODO: Handle this properly.
-        const showTitle = 0 < weekChapters.length && 0 < Object.keys(currentVolume.chapters).length && currentVolume.chapters[weekChapters[0]].title !== ''
-        if (showTitle) {
-          chaptersText += '　' + currentVolume.chapters[weekChapters[0]].title
+      if (discourseTextArea === null) {
+        // Fallback for browsers without clipboard API
+        if (!navigator.clipboard) {
+          // Use fallback method for older browsers
+          const textArea = document.createElement("textarea");
+          textArea.value = template;
+          document.body.appendChild(textArea);
+          textArea.select();
+          document.execCommand("copy");
+          document.body.removeChild(textArea);
+        } else {
+          await navigator.clipboard.writeText(template);
         }
+        return false;
+      }
 
-        break
-      case 2:
-        chaptersText = ((series.chapterNumberPrefix === '') ? 'Chapters ' : series.chapterNumberPrefix) + weekChapters.join(' and ') + series.chapterNumberSuffix
-        break
-      default:
-        chaptersText = ((series.chapterNumberPrefix === '') ? 'Chapter ' : series.chapterNumberPrefix) + weekChapters[0] + '–' + weekChapters[weekChapters.length - 1] + series.chapterNumberSuffix
+      discourseTextArea.value = template;
+      discourseTextArea.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    } catch (error) {
+      console.error("Failed to copy text:", error);
+      ErrorMessage.handleError(error, "Copying text to clipboard");
+      return false;
     }
-    template = template.replaceAll('{Chapters}', chaptersText.trim())
+  }
 
-    template = template.replace('{Week Number}', currentWeek.number)
-    template = template.replace('{Week Start Page}', currentWeek.startPage)
-    template = template.replace('{Week End Page}', currentWeek.endPage)
-    template = template.replace('{Week Start Date}', Template.formatDate(currentWeek.startDate, series.shortDateFormat))
-    template = template.replace('{Week Start Timestamp}', `[date=${(new Date(currentWeek.startDate)).toISOString().split('T')[0]} timezone="Japan"]`)
+  static async copyVolumeThread(series) {
+    try {
+      // Clear clipboard first
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText("");
+      }
+      ErrorMessage.clear();
 
-    Template.openButtonAndPopulate(null, template)
+      const currentVolume = series.nextVolume();
+      if (!currentVolume) {
+        ErrorMessage.error(
+          "Add the next volume and its first week's start date to copy template."
+        );
+        return;
+      }
+
+      let template = series.templates[currentVolume.volumeTemplate];
+      if (!template) {
+        ErrorMessage.error("A volume template needs to be selected first.");
+        return;
+      }
+
+      const startDate = currentVolume.startDate();
+      const replacements = {
+        "{Book Title}": series.bookTitle,
+        "{Book Image}": currentVolume.coverImage,
+        "{Volume Number}": currentVolume.volumeNumber,
+        "{Series Home Link}": `https://community.wanikani.com/t/${series.seriesHomeThread}`,
+      };
+
+      if (isDate(startDate)) {
+        const dateObj = new Date(startDate);
+        replacements["{Volume Start Date}"] = startDate;
+        replacements["{Volume Start Timestamp}"] = `[date=${
+          dateObj.toISOString().split("T")[0]
+        } timezone="Japan"]`;
+      }
+
+      // Apply basic replacements
+      Object.entries(replacements).forEach(([key, value]) => {
+        template = template.replaceAll(key, value);
+      });
+
+      // Apply specialized formatting
+      template = this.formatVolumeThreadJoin(template, series);
+      template = this.formatVolumeThreadWhereToBuy(template);
+      template = this.formatVolumeThreadReadingSchedule(
+        template,
+        currentVolume.weeks,
+        currentVolume.chapters,
+        series.shortDateFormat
+      );
+      template = this.formatVolumeThreadVocabularyList(template, currentVolume);
+      template = this.formatVolumeThreadDiscussionRules(template);
+
+      this.openButtonAndPopulate(
+        `${series.bookTitle} Volume ${currentVolume.volumeNumber}`,
+        template
+      );
+    } catch (error) {
+      ErrorMessage.handleError(error, "Copying volume thread template");
+    }
+  }
+
+  static async copyWeekThread(series) {
+    try {
+      // Clear clipboard first
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText("");
+      }
+      ErrorMessage.clear();
+
+      let currentVolume = series.currentVolume();
+      if (currentVolume === null) {
+        ErrorMessage.error("Could not find current volume.");
+        return;
+      }
+
+      // Determine the current week based on the date.  The week's start date should be between "today - 6 days" and "today + 6 days".
+      let currentWeek = currentVolume.currentWeek();
+
+      if (currentWeek === undefined) {
+        // It's possible this is the first week of a new volume.
+        currentVolume = series.nextVolume();
+        currentWeek = currentVolume.currentWeek();
+      }
+
+      if (currentWeek === undefined) {
+        ErrorMessage.error("Could not find current week.");
+        return;
+      }
+
+      const weekChapters = Object.keys(currentVolume.chapters).filter(
+        (chapterKey) => currentWeek.chapters.includes(chapterKey)
+      );
+
+      // If there are no chapters defined, get the chapter numbers from the week definition.
+      if (weekChapters.length === 0) {
+        weekChapters.push(...Object.values(currentWeek.chapters));
+      }
+
+      let template = series.templates[currentVolume.weeklyTemplate];
+      if (undefined === template) {
+        ErrorMessage.error("A weekly template needs to be selected first.");
+        return;
+      }
+
+      let chaptersText = "";
+
+      // TODO: Is this necessary?
+      if (series.chapterNumberPrefix === null) {
+        series.chapterNumberPrefix = "";
+      }
+      if (series.chapterNumberSuffix === null) {
+        series.chapterNumberSuffix = "";
+      }
+
+      switch (weekChapters.length) {
+        case 0:
+          break;
+        case 1:
+          chaptersText =
+            (series.chapterNumberPrefix === ""
+              ? "Chapter "
+              : series.chapterNumberPrefix) +
+            weekChapters[0] +
+            series.chapterNumberSuffix;
+          // TODO: Handle this properly.
+          const showTitle =
+            0 < weekChapters.length &&
+            0 < Object.keys(currentVolume.chapters).length &&
+            currentVolume.chapters[weekChapters[0]].title !== "";
+          if (showTitle) {
+            chaptersText += `　${
+              currentVolume.chapters[weekChapters[0]].title
+            }`;
+          }
+
+          break;
+        case 2:
+          chaptersText =
+            (series.chapterNumberPrefix === ""
+              ? "Chapters "
+              : series.chapterNumberPrefix) +
+            weekChapters.join(" and ") +
+            series.chapterNumberSuffix;
+          break;
+        default:
+          chaptersText = `${
+            series.chapterNumberPrefix === ""
+              ? "Chapter "
+              : series.chapterNumberPrefix
+          }${weekChapters[0]}–${weekChapters[weekChapters.length - 1]}${
+            series.chapterNumberSuffix
+          }`;
+      }
+      template = template.replaceAll("{Chapters}", chaptersText.trim());
+
+      template = template.replace("{Week Number}", currentWeek.number);
+      template = template.replace("{Week Start Page}", currentWeek.startPage);
+      template = template.replace("{Week End Page}", currentWeek.endPage);
+      template = template.replace(
+        "{Week Start Date}",
+        Template.formatDate(currentWeek.startDate, series.shortDateFormat)
+      );
+      template = template.replace(
+        "{Week Start Timestamp}",
+        `[date=${
+          new Date(currentWeek.startDate).toISOString().split("T")[0]
+        } timezone="Japan"]`
+      );
+
+      Template.openButtonAndPopulate(null, template);
+    } catch (error) {
+      ErrorMessage.handleError(error, "Copying week thread template");
+    }
   }
 
   static formatDate(unparsedDate, format) {
     const date = new Date(unparsedDate);
     const formatters = {
-      'YYYY': () => date.getFullYear(),
-      'YY': () => String(date.getFullYear()).slice(-2),
-      'MMMM': () => date.toLocaleString('default', { month: 'long' }),
-      'MMM': () => date.toLocaleString('default', { month: 'short' }),
-      'MM': () => String(date.getUTCMonth()).padStart(2, '0'),
-      'M': () => date.getUTCMonth(),
-      'DD': () => String(date.getUTCDate()).padStart(2, '0'),
-      'D': () => date.getUTCDate()
+      YYYY: () => date.getFullYear(),
+      YY: () => String(date.getFullYear()).slice(-2),
+      MMMM: () => date.toLocaleString("default", { month: "long" }),
+      MMM: () => date.toLocaleString("default", { month: "short" }),
+      MM: () => String(date.getUTCMonth()).padStart(2, "0"),
+      M: () => date.getUTCMonth(),
+      DD: () => String(date.getUTCDate()).padStart(2, "0"),
+      D: () => date.getUTCDate(),
     };
 
-    return format.replace(/YYYY|YY|MMMM|MMM|MM|M|DD|D/g, match => formatters[match]());
+    return format.replace(/YYYY|YY|MMMM|MMM|MM|M|DD|D/g, (match) =>
+      formatters[match]()
+    );
   }
 
   static formatVolumeThreadJoin(template, series) {
     const clubMap = {
-      abbc: { name: 'Absolute Beginner', id: '34698' },
-      bbc: { name: 'Beginner', id: '19766' },
-      ibc: { name: 'Intermediate', id: '18908' },
-      abc: { name: 'Advanced', id: '44685' }
+      abbc: { name: "Absolute Beginner", id: "34698" },
+      bbc: { name: "Beginner", id: "19766" },
+      ibc: { name: "Intermediate Book", id: "18908" },
+      ibc: { name: "Intermediate Manga", id: "65187" },
+      abc: { name: "Advanced", id: "44685" },
     };
 
-    const club = clubMap[series.bookClub] || { name: 'Unknown', id: '' };
-    
+    const club = clubMap[series.bookClub] || { name: "Unknown", id: "" };
+
     return template
-      .replace('{Club Level}', club.name)
-      .replace('{Club Link}', `https://community.wanikani.com/t/${club.id}`);
+      .replace("{Club Level}", club.name)
+      .replace("{Club Link}", `https://community.wanikani.com/t/${club.id}`);
   }
 
-  static formatVolumeThreadWhereToBuy (template) {
-    return template
+  static formatVolumeThreadWhereToBuy(template) {
+    return template;
   }
 
-  static formatVolumeThreadReadingSchedule (template, weeks, chapters, shortDateFormat) {
-    const regex = /{Week}(.*){\/Week}/i
-    const weekTemplate = template.match(regex)
+  static formatVolumeThreadReadingSchedule(
+    template,
+    weeks,
+    chapters,
+    shortDateFormat
+  ) {
+    const regex = /{Week}(.*){\/Week}/i;
+    const weekTemplate = template.match(regex);
 
     if (weekTemplate === null) {
-      return template
+      return template;
     }
 
-    let weekMarkdown = ''
+    let weekMarkdown = "";
 
-    for (const weekKey in weeks) {
-      const currentWeek = weeks[weekKey]
-      const weekChapters = []
-      for (const chapterKey in chapters) {
-        if (!currentWeek.chapters.replace(' ', '').split(',').includes(chapterKey)) {
-          continue
-        }
-
-        let prefix = 'Ch '
-        if (isNaN(chapterKey)) {
-          prefix = ''
-        }
-        weekChapters.push((`${prefix}${chapterKey} ${chapters[chapterKey].title}`).trim())
-      }
+    for (const [weekKey, currentWeek] of Object.entries(weeks)) {
+      const weekChapters = Object.entries(chapters)
+        .filter(([chapterKey]) =>
+          currentWeek.chapters.replace(" ", "").split(",").includes(chapterKey)
+        )
+        .map(([chapterKey, chapter]) => {
+          const prefix = isNaN(chapterKey) ? "" : "Ch ";
+          return `${prefix}${chapterKey} ${chapter.title}`.trim();
+        });
       // TODO: If chapters are not set up, get chapters from the week.
 
       // TODO: If there are no chapter titles, should the delimiter be ", " instead?
       // TODO: Support Start Page and End Page.
 
-      weekMarkdown += weekTemplate[1]
-        .replace('{Week Number}', weekKey)
-        .replace('{Week Start Date}', Template.formatDate(currentWeek.startDate, shortDateFormat))
-        .replace('{Start Page}', currentWeek.startPage)
-        .replace('{End Page}', currentWeek.endPage)
-        .replace('{Week Chapters}', weekChapters.join('<br/>'))
-        .replace('{Page Count}', (currentWeek.endPage - currentWeek.startPage + 1)) +
-      '\n'
+      weekMarkdown += `${weekTemplate[1]
+        .replace("{Week Number}", weekKey)
+        .replace(
+          "{Week Start Date}",
+          Template.formatDate(currentWeek.startDate, shortDateFormat)
+        )
+        .replace("{Start Page}", currentWeek.startPage)
+        .replace("{End Page}", currentWeek.endPage)
+        .replace("{Week Chapters}", weekChapters.join("<br/>"))
+        .replace(
+          "{Page Count}",
+          currentWeek.endPage - currentWeek.startPage + 1
+        )}\n`;
       // TODO: Separate {Chapters} (volume) and {Chapters} (weekly).
     }
 
-    return template.replace(weekTemplate[0], weekMarkdown.trim())
+    return template.replace(weekTemplate[0], weekMarkdown.trim());
   }
 
-  static formatVolumeThreadVocabularyList (template, currentVolume) {
-    return template.replace('{Vocabulary List}', currentVolume.vocabularyList)
+  static formatVolumeThreadVocabularyList(template, currentVolume) {
+    return template.replace("{Vocabulary List}", currentVolume.vocabularyList);
   }
 
-  static formatVolumeThreadDiscussionRules (template) {
-    return template
+  static formatVolumeThreadDiscussionRules(template) {
+    return template;
   }
 
-  static toHtml (templateName, templateMarkdown, show, series) {
-    const templateTableTable = document.createElement('table')
-    templateTableTable.id = `kfbc-template-${templateName.replaceAll(' ', '')}`
+  static toHtml(templateName, templateMarkdown, show, series) {
+    const templateTableTable = document.createElement("table");
+    templateTableTable.id = `kfbc-template-${templateName.replaceAll(" ", "")}`;
     // Show the first template.
     if (!show) {
-      templateTableTable.style.display = 'none'
+      templateTableTable.style.display = "none";
     }
 
-    templateTableTable.classList.add('kfbc-template-table')
+    templateTableTable.classList.add("kfbc-template-table");
 
     // TODO: Replace the column group with styling via CSS.
-    const columnGroup = document.createElement('colgroup')
-    const nameColumn = document.createElement('col')
-    nameColumn.style.width = '10em'
-    columnGroup.appendChild(nameColumn)
-    const markdownColumn = document.createElement('col')
-    markdownColumn.style.width = '50em'
-    columnGroup.appendChild(markdownColumn)
-    templateTableTable.appendChild(columnGroup)
+    const columnGroup = document.createElement("colgroup");
+    const nameColumn = document.createElement("col");
+    nameColumn.style.width = "10em";
+    columnGroup.appendChild(nameColumn);
+    const markdownColumn = document.createElement("col");
+    markdownColumn.style.width = "50em";
+    columnGroup.appendChild(markdownColumn);
+    templateTableTable.appendChild(columnGroup);
 
-    const nameRow = document.createElement('tr')
-    const nameLabelCell = document.createElement('td')
-    const nameLabel = Interface.createLabel('templateName', 'Template name')
-    nameLabelCell.appendChild(nameLabel)
-    nameRow.appendChild(nameLabelCell)
-    const nameValueCell = document.createElement('td')
-    // TODO: Allow editing the template name?
-    const nameValue = document.createElement('span')
-    nameValue.setAttribute('name', 'kfbc-template-name')
-    nameValue.textContent = templateName
-    nameValueCell.appendChild(nameValue)
-    nameRow.appendChild(nameValueCell)
-    templateTableTable.appendChild(nameRow)
+    const nameRow = Object.assign(document.createElement("tr"), {
+      innerHTML: "",
+    });
 
-    const markdownRow = document.createElement('tr')
-    const markdownLabelCell = document.createElement('td')
-    const markdownLabel = Interface.createLabel('template-markdown', 'Template markdown')
-    markdownLabelCell.appendChild(markdownLabel)
-    markdownRow.appendChild(markdownLabelCell)
-    const markdownValueCell = document.createElement('td')
-    const markdownTextArea = document.createElement('textarea')
-    markdownTextArea.setAttribute('name', 'kfbc-template-markdown')
-    markdownTextArea.setAttribute('rows', '10')
-    markdownTextArea.setAttribute('cols', '100')
-    markdownTextArea.textContent = templateMarkdown
+    const nameLabelCell = document.createElement("td");
+    nameLabelCell.appendChild(
+      Interface.createLabel("templateName", "Template name")
+    );
+
+    const nameValueCell = document.createElement("td");
+    nameValueCell.appendChild(
+      Object.assign(document.createElement("span"), {
+        name: "kfbc-template-name",
+        textContent: templateName,
+      })
+    );
+
+    nameRow.append(nameLabelCell, nameValueCell);
+    templateTableTable.appendChild(nameRow);
+
+    const markdownRow = document.createElement("tr");
+    const markdownLabelCell = document.createElement("td");
+    markdownLabelCell.appendChild(
+      Interface.createLabel("template-markdown", "Template markdown")
+    );
+
+    const markdownValueCell = document.createElement("td");
+    const markdownTextArea = Object.assign(document.createElement("textarea"), {
+      name: "kfbc-template-markdown",
+      rows: 10,
+      cols: 100,
+      textContent: templateMarkdown,
+    });
+
     // Sync updates back to the series object.
-    markdownTextArea.addEventListener('input', (e) => { series.templates[templateName] = e.target.value })
-    markdownValueCell.appendChild(markdownTextArea)
-    markdownRow.appendChild(markdownValueCell)
-    templateTableTable.appendChild(markdownRow)
-    return templateTableTable
+    markdownTextArea.addEventListener("input", (e) => {
+      series.templates[templateName] = e.target.value;
+    });
+
+    markdownValueCell.appendChild(markdownTextArea);
+    markdownRow.append(markdownLabelCell, markdownValueCell);
+    templateTableTable.appendChild(markdownRow);
+    return templateTableTable;
   }
 }
 
@@ -2935,15 +3190,15 @@ class Volume {
     chaptersTable.setAttribute("name", "kfbc-chapters");
 
     const chaptersTableHead = document.createElement("thead");
-
     const chaptersHeaderRow = document.createElement("tr");
-    const chapterHeaders = ["Number", "Title", "Remove"];
-    chapterHeaders.forEach((headerText) => {
-      const headerElement = document.createElement("th");
-      headerElement.textContent = headerText;
-      chaptersHeaderRow.appendChild(headerElement);
-    });
-    chaptersTableHead.append(chaptersHeaderRow);
+    
+    chaptersHeaderRow.append(...["Number", "Title", "Remove"].map(headerText =>
+      Object.assign(document.createElement("th"), {
+        textContent: headerText,
+      })
+    ));
+    
+    chaptersTableHead.appendChild(chaptersHeaderRow);
     chaptersTable.appendChild(chaptersTableHead);
 
     const chaptersTableBody = document.createElement("tbody");
@@ -2962,22 +3217,18 @@ class Volume {
     weeksTable.setAttribute("name", "kfbc-weeks");
 
     const weeksTableHead = document.createElement("thead");
-
     const weeksHeaderRow = document.createElement("tr");
+    
     const weekHeaders = [
-      "Week",
-      "Thread",
-      "Start Date",
-      "Chapters",
-      "Start Page",
-      "End Page",
-      "Remove",
+      "Week", "Thread", "Start Date", "Chapters", "Start Page", "End Page", "Remove"
     ];
-    weekHeaders.forEach((headerText) => {
-      const headerElement = document.createElement("th");
-      headerElement.textContent = headerText;
-      weeksHeaderRow.appendChild(headerElement);
-    });
+    
+    weeksHeaderRow.append(...weekHeaders.map(headerText =>
+      Object.assign(document.createElement("th"), {
+        textContent: headerText,
+      })
+    ));
+    
     weeksTableHead.appendChild(weeksHeaderRow);
     weeksTable.appendChild(weeksTableHead);
 
@@ -3130,92 +3381,184 @@ dropZone.addEventListener("dragover", (e) => {
 
 // Get the file data on drop.
 dropZone.addEventListener("drop", (e) => {
-  ErrorMessage.clear();
+  try {
+    ErrorMessage.clear();
 
-  e.stopPropagation();
-  e.preventDefault();
+    e.stopPropagation();
+    e.preventDefault();
 
-  if (e.dataTransfer.files.length !== 1) {
-    ErrorMessage.set("Please drag only one file.");
-    return;
+    if (!e.dataTransfer || !e.dataTransfer.files) {
+      ErrorMessage.error("File drop not supported or no files detected.");
+      return;
+    }
+
+    if (e.dataTransfer.files.length === 0) {
+      ErrorMessage.warning("No files were dropped.");
+      return;
+    }
+
+    if (e.dataTransfer.files.length > 1) {
+      ErrorMessage.error("Please drag only one file.");
+      return;
+    }
+
+    // Get first dragged file.
+    const file = e.dataTransfer.files[0];
+    
+    // Validate file size (limit to 10MB)
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    if (file.size > maxSize) {
+      ErrorMessage.error("File is too large. Maximum size is 10MB.");
+      return;
+    }
+
+    // Check file type - allow both .json files and files without extension
+    const isJsonFile = file.type === "application/json" || 
+                      file.name.toLowerCase().endsWith('.json') ||
+                      file.type === "";
+
+    if (!isJsonFile) {
+      ErrorMessage.error("Please drag a JSON file.");
+      return;
+    }
+
+    const reader = new FileReader();
+
+    reader.addEventListener("load", (e2) => {
+      try {
+        loadFromFileText(e2.target.result);
+        const bookList = document.getElementById("kfbc-book-list");
+        if (bookList) {
+          bookList.selectedIndex = 0;
+        }
+      } catch (error) {
+        ErrorMessage.handleError(error, 'Processing dropped file');
+      }
+    });
+
+    reader.addEventListener("error", () => {
+      ErrorMessage.error("Failed to read the dropped file.");
+    });
+
+    reader.readAsText(file);
+  } catch (error) {
+    ErrorMessage.handleError(error, 'Handling file drop');
   }
-
-  // Get first dragged file.
-  let file = e.dataTransfer.files[0];
-
-  if (!file.type.match("application/json")) {
-    ErrorMessage.set("Please drag a JSON file.");
-    return;
-  }
-
-  let reader = new FileReader();
-
-  reader.onload = function (e2) {
-    loadFromFileText(e2.target.result);
-    const bookList = document.getElementById("kfbc-book-list");
-    bookList.selectedIndex = 0;
-  };
-
-  reader.readAsText(file);
 });
 
 function loadFromStorage(title) {
-  const fileText = localStorage.getItem(`${storagePrefix}${title}`);
+  try {
+    ErrorMessage.clear();
+    
+    if (!title || title.trim() === "") {
+      loadFromFileText("{}");
+      return;
+    }
 
-  if (fileText == null) {
+    const fileText = localStorage.getItem(`${storagePrefix}${title}`);
+    if (fileText == null) {
+      ErrorMessage.warning(`No saved data found for "${title}"`);
+      loadFromFileText("{}");
+      return;
+    }
+
+    // eslint-disable-next-line no-global-assign, no-native-reassign
+    series = Series.load(title);
+    const currentVolume = series.currentVolume();
+    // eslint-disable-next-line no-global-assign, no-native-reassign
+    if (currentVolume !== null) {
+      series.selectedVolumeNumber = currentVolume.volumeNumber;
+    }
+
+    const targetDiv = document.getElementById("kfbc-content");
+    if (!targetDiv) {
+      throw new Error("Content container not found");
+    }
+    
+    targetDiv.replaceWith(series.toHtml(series));
+    Interface.refreshButtons();
+
+    // Initialize table and form navigation after loading
+    setTimeout(() => {
+      TableNavigator.enableAllNavigation();
+    }, 0);
+
+    ErrorMessage.success(`Loaded "${title}" successfully`);
+  } catch (error) {
+    ErrorMessage.handleError(error, `Loading "${title}" from storage`);
+    // Fallback to empty state
     loadFromFileText("{}");
-    return;
   }
-
-  // eslint-disable-next-line no-global-assign, no-native-reassign
-  series = Series.load(title);
-  const currentVolume = series.currentVolume();
-  // eslint-disable-next-line no-global-assign, no-native-reassign
-  if (currentVolume !== null) {
-    series.selectedVolumeNumber = currentVolume.volumeNumber;
-  }
-
-  const targetDiv = document.getElementById("kfbc-content");
-  targetDiv.replaceWith(series.toHtml(series));
-
-  Interface.refreshButtons();
-
-  // Initialize table and form navigation after loading
-  setTimeout(() => {
-    TableNavigator.enableAllNavigation();
-  }, 0);
 }
 
 function loadFromFileText(text) {
-  // eslint-disable-next-line no-global-assign, no-native-reassign
-  series = Series.fromJson(JSON.parse(text));
+  try {
+    ErrorMessage.clear();
+    
+    if (!text || typeof text !== 'string') {
+      throw new Error("Invalid file content");
+    }
 
-  const targetDiv = document.getElementById("kfbc-content");
-  targetDiv.replaceWith(series.toHtml(series));
+    let jsonData;
+    try {
+      jsonData = JSON.parse(text);
+    } catch (parseError) {
+      throw new Error(`Invalid JSON format: ${parseError.message}`);
+    }
 
-  document.getElementById("kfbc-content").style.removeProperty("display");
+    // eslint-disable-next-line no-global-assign, no-native-reassign
+    series = Series.fromJson(jsonData);
 
-  Interface.showSeriesSection("series");
-  Interface.refreshButtons();
+    const targetDiv = document.getElementById("kfbc-content");
+    if (!targetDiv) {
+      throw new Error("Content container not found");
+    }
+    
+    targetDiv.replaceWith(series.toHtml(series));
 
-  // Initialize table and form navigation after loading
-  setTimeout(() => {
-    TableNavigator.enableAllNavigation();
-  }, 0);
+    const contentDiv = document.getElementById("kfbc-content");
+    if (contentDiv) {
+      contentDiv.style.removeProperty("display");
+    }
+
+    Interface.showSeriesSection("series");
+    Interface.refreshButtons();
+
+    // Initialize table and form navigation after loading
+    setTimeout(() => {
+      TableNavigator.enableAllNavigation();
+    }, 0);
+
+    if (jsonData && Object.keys(jsonData).length > 0) {
+      ErrorMessage.success("File loaded successfully");
+    }
+  } catch (error) {
+    ErrorMessage.handleError(error, 'Loading file content');
+    
+    // Create minimal fallback series if JSON parsing completely fails
+    try {
+      // eslint-disable-next-line no-global-assign, no-native-reassign
+      series = Series.fromJson({});
+      const targetDiv = document.getElementById("kfbc-content");
+      if (targetDiv) {
+        targetDiv.replaceWith(series.toHtml(series));
+      }
+      Interface.refreshButtons();
+    } catch (fallbackError) {
+      console.error('Critical error during fallback:', fallbackError);
+      ErrorMessage.error('Critical error occurred. Please refresh the page.');
+    }
+  }
 }
 
 function addTemplateListItem(templateName, selectItem) {
   const templatesList = document.getElementById("kfbc-templates-list");
 
-  const templateListItem = document.createElement("option");
-
-  if (selectItem) {
-    templateListItem.selected = true;
-  }
-
-  templateListItem.textContent = templateName;
-  templateListItem.value = templateName.replaceAll(" ", "");
-  templatesList.appendChild(templateListItem);
+  templatesList.appendChild(Object.assign(document.createElement("option"), {
+    selected: selectItem || false,
+    textContent: templateName,
+    value: templateName.replaceAll(" ", ""),
+  }));
 }
 
 function addTemplateTable(templateName, templateText, isFirstTemplate) {
@@ -3229,25 +3572,21 @@ function addTemplateTable(templateName, templateText, isFirstTemplate) {
 // Hide all templates except for the one to show.
 function displayTemplate(templateList) {
   const templates = document.getElementsByClassName("kfbc-template-table");
-  Array.from(templates).forEach(function (element) {
+  for (const element of templates) {
     if (`kfbc-template-${templateList.value}` === element.id) {
       element.style.removeProperty("display");
     } else {
       element.style.display = "none";
     }
-  });
+  }
 }
 
 function addVolumeToList(volumesList, volumeNumber, selectVolume) {
-  const volumeListItem = document.createElement("option");
-
-  if (selectVolume) {
-    volumeListItem.selected = true;
-  }
-
-  volumeListItem.textContent = `Volume ${volumeNumber}`;
-  volumeListItem.value = `volume${volumeNumber}`;
-  volumesList.appendChild(volumeListItem);
+  volumesList.appendChild(Object.assign(document.createElement("option"), {
+    selected: selectVolume || false,
+    textContent: `Volume ${volumeNumber}`,
+    value: `volume${volumeNumber}`,
+  }));
 }
 
 function addLink(address, volumeContainer) {
@@ -3257,81 +3596,96 @@ function addLink(address, volumeContainer) {
     'div[name="kfbc-links"]>table[name="kfbc-links"]>tbody'
   );
 
-  const url = new URL(address);
-  
+  let url;
+  try {
+    url = new URL(address);
+  } catch (error) {
+    ErrorMessage.error(`Invalid URL: ${address}`);
+    return;
+  }
+
   const siteConfigs = {
     "www.amazon.co.jp": {
       name: "Amazon",
       tokens: {
         "Purchase Physical": /\/dp\/([0-9][^/]*)/,
-        "Purchase Digital": /\/dp\/([A-z][^/]*)/
-      }
+        "Purchase Digital": /\/dp\/([A-z][^/]*)/,
+      },
     },
     "bookwalker.jp": {
-      name: "Book Walker", 
-      tokens: { "Purchase Digital": /\/([^/]*)/ }
+      name: "Book Walker",
+      tokens: { "Purchase Digital": /\/([^/]*)/ },
     },
     "www.cdjapan.co.jp": {
       name: "CD Japan",
-      tokens: { "Purchase Physical": /\/product\/([^/]*)/ }
+      tokens: { "Purchase Physical": /\/product\/([^/]*)/ },
     },
     "www.kobo.com": {
       name: "Kobo",
-      tokens: { "Purchase Digital": /\/ebook\/([^/]*)/ }
+      tokens: { "Purchase Digital": /\/ebook\/([^/]*)/ },
     },
     "books.rakuten.co.jp": {
       name: "Rakuten",
       tokens: {
         "Purchase Physical": /\/rb\/([^/]*)/,
-        "Purchase Digital": /\/rk\/([^/]*)/
-      }
+        "Purchase Digital": /\/rk\/([^/]*)/,
+      },
     },
     "comic.pixiv.net": {
       name: "Pixiv",
-      tokens: { "Purchase Digital": /\/store\/variants\/([^/]*)/ }
+      tokens: { "Purchase Digital": /\/store\/variants\/([^/]*)/ },
     },
     "ebookjapan.yahoo.co.jp": {
       name: "Yahoo",
-      tokens: { "Purchase Physical": /\/books\/([^/]*\/[^/]*)/ }
+      tokens: { "Purchase Physical": /\/books\/([^/]*\/[^/]*)/ },
     },
     "learnnatively.com": {
       name: "Natively",
-      tokens: { Book: /\/book\/([^/]*)/, Series: /\/series\/([^/]*)/ }
-    }
+      tokens: { Book: /\/book\/([^/]*)/, Series: /\/series\/([^/]*)/ },
+    },
   };
 
-  const siteConfig = siteConfigs[url.hostname] || { name: `Unknown (${url.hostname})`, tokens: {} };
-  
+  const siteConfig = siteConfigs[url.hostname] || {
+    name: `Unknown (${url.hostname})`,
+    tokens: {},
+  };
+
   // Find matching token type
-  const tokenType = Object.entries(siteConfig.tokens)
-    .find(([, pattern]) => url.pathname.match(pattern))?.[0] || "Unknown";
+  const tokenType =
+    Object.entries(siteConfig.tokens).find(([, pattern]) =>
+      url.pathname.match(pattern)
+    )?.[0] || "Unknown";
 
   const rowElement = document.createElement("tr");
-  
+
   // Link cell
   const linkCell = Object.assign(document.createElement("td"), {
-    className: `kfbc-favicon kfbc-${siteConfig.name.toLowerCase().replace(" ", "-")}`
+    className: `kfbc-favicon kfbc-${siteConfig.name
+      .toLowerCase()
+      .replace(" ", "-")}`,
   });
-  
+
   const linkElement = Object.assign(document.createElement("a"), {
     href: address,
-    textContent: siteConfig.name
+    textContent: siteConfig.name,
   });
-  
+
   linkCell.appendChild(linkElement);
-  
+
   // Type cell
   const typeCell = Object.assign(document.createElement("td"), {
-    textContent: tokenType
+    textContent: tokenType,
   });
-  
+
   // Remove cell
   const removeCell = document.createElement("td");
   const removeSpan = Object.assign(document.createElement("span"), {
     className: "kfbc-clickable",
     textContent: "➖",
-    onclick: () => Interface.removeVolumeLink(removeSpan)
   });
+  removeSpan.addEventListener("click", () =>
+    Interface.removeVolumeLink(removeSpan)
+  );
   removeCell.appendChild(removeSpan);
 
   rowElement.append(linkCell, typeCell, removeCell);
@@ -3385,9 +3739,10 @@ function loadLinks(links, volumeContainer) {
     let popup = document.createElement('div')
     popup.id = formId
     popup.innerHTML = `
-<p>Series: <select id="kfbc-book-list"><option hidden disabled selected value>Select Book/Series</option></select></p>
-
-<div id="kfbc-errors"></div>
+<div style="display: flex; gap: 1rem; margin-block: 1rem; height: 2rem;">
+  <div>Series: <select id="kfbc-book-list"><option hidden disabled selected value>Select Book/Series</option></select></div>
+  <div id="kfbc-errors"></div>
+</div>
 
 <div id="kfbc-layout">
 

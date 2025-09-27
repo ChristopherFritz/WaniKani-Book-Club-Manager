@@ -70,16 +70,16 @@ class Template {
       const discourseTextArea = document.querySelector(
         'textarea[id^="ember"].d-editor-input'
       );
-      
+
       if (discourseTextArea === null) {
         // Fallback for browsers without clipboard API
         if (!navigator.clipboard) {
           // Use fallback method for older browsers
-          const textArea = document.createElement('textarea');
+          const textArea = document.createElement("textarea");
           textArea.value = template;
           document.body.appendChild(textArea);
           textArea.select();
-          document.execCommand('copy');
+          document.execCommand("copy");
           document.body.removeChild(textArea);
         } else {
           await navigator.clipboard.writeText(template);
@@ -91,8 +91,8 @@ class Template {
       discourseTextArea.dispatchEvent(new Event("input", { bubbles: true }));
       return true;
     } catch (error) {
-      console.error('Failed to copy text:', error);
-      ErrorMessage.handleError(error, 'Copying text to clipboard');
+      console.error("Failed to copy text:", error);
+      ErrorMessage.handleError(error, "Copying text to clipboard");
       return false;
     }
   }
@@ -157,7 +157,7 @@ class Template {
         template
       );
     } catch (error) {
-      ErrorMessage.handleError(error, 'Copying volume thread template');
+      ErrorMessage.handleError(error, "Copying volume thread template");
     }
   }
 
@@ -189,10 +189,10 @@ class Template {
         return;
       }
 
-      const weekChapters = Object.keys(currentVolume.chapters).filter(chapterKey => 
-        currentWeek.chapters.includes(chapterKey)
+      const weekChapters = Object.keys(currentVolume.chapters).filter(
+        (chapterKey) => currentWeek.chapters.includes(chapterKey)
       );
-      
+
       // If there are no chapters defined, get the chapter numbers from the week definition.
       if (weekChapters.length === 0) {
         weekChapters.push(...Object.values(currentWeek.chapters));
@@ -230,7 +230,9 @@ class Template {
             0 < Object.keys(currentVolume.chapters).length &&
             currentVolume.chapters[weekChapters[0]].title !== "";
           if (showTitle) {
-            chaptersText += `　${currentVolume.chapters[weekChapters[0]].title}`;
+            chaptersText += `　${
+              currentVolume.chapters[weekChapters[0]].title
+            }`;
           }
 
           break;
@@ -243,8 +245,13 @@ class Template {
             series.chapterNumberSuffix;
           break;
         default:
-          chaptersText =
-            `${series.chapterNumberPrefix === "" ? "Chapter " : series.chapterNumberPrefix}${weekChapters[0]}–${weekChapters[weekChapters.length - 1]}${series.chapterNumberSuffix}`;
+          chaptersText = `${
+            series.chapterNumberPrefix === ""
+              ? "Chapter "
+              : series.chapterNumberPrefix
+          }${weekChapters[0]}–${weekChapters[weekChapters.length - 1]}${
+            series.chapterNumberSuffix
+          }`;
       }
       template = template.replaceAll("{Chapters}", chaptersText.trim());
 
@@ -257,12 +264,14 @@ class Template {
       );
       template = template.replace(
         "{Week Start Timestamp}",
-        `[date=${new Date(currentWeek.startDate).toISOString().split("T")[0]} timezone="Japan"]`
+        `[date=${
+          new Date(currentWeek.startDate).toISOString().split("T")[0]
+        } timezone="Japan"]`
       );
 
       Template.openButtonAndPopulate(null, template);
     } catch (error) {
-      ErrorMessage.handleError(error, 'Copying week thread template');
+      ErrorMessage.handleError(error, "Copying week thread template");
     }
   }
 
@@ -288,7 +297,8 @@ class Template {
     const clubMap = {
       abbc: { name: "Absolute Beginner", id: "34698" },
       bbc: { name: "Beginner", id: "19766" },
-      ibc: { name: "Intermediate", id: "18908" },
+      ibc: { name: "Intermediate Book", id: "18908" },
+      ibc: { name: "Intermediate Manga", id: "65187" },
       abc: { name: "Advanced", id: "44685" },
     };
 
@@ -320,7 +330,7 @@ class Template {
 
     for (const [weekKey, currentWeek] of Object.entries(weeks)) {
       const weekChapters = Object.entries(chapters)
-        .filter(([chapterKey]) => 
+        .filter(([chapterKey]) =>
           currentWeek.chapters.replace(" ", "").split(",").includes(chapterKey)
         )
         .map(([chapterKey, chapter]) => {
@@ -332,20 +342,19 @@ class Template {
       // TODO: If there are no chapter titles, should the delimiter be ", " instead?
       // TODO: Support Start Page and End Page.
 
-      weekMarkdown +=
-        `${weekTemplate[1]
-          .replace("{Week Number}", weekKey)
-          .replace(
-            "{Week Start Date}",
-            Template.formatDate(currentWeek.startDate, shortDateFormat)
-          )
-          .replace("{Start Page}", currentWeek.startPage)
-          .replace("{End Page}", currentWeek.endPage)
-          .replace("{Week Chapters}", weekChapters.join("<br/>"))
-          .replace(
-            "{Page Count}",
-            currentWeek.endPage - currentWeek.startPage + 1
-          )}\n`;
+      weekMarkdown += `${weekTemplate[1]
+        .replace("{Week Number}", weekKey)
+        .replace(
+          "{Week Start Date}",
+          Template.formatDate(currentWeek.startDate, shortDateFormat)
+        )
+        .replace("{Start Page}", currentWeek.startPage)
+        .replace("{End Page}", currentWeek.endPage)
+        .replace("{Week Chapters}", weekChapters.join("<br/>"))
+        .replace(
+          "{Page Count}",
+          currentWeek.endPage - currentWeek.startPage + 1
+        )}\n`;
       // TODO: Separate {Chapters} (volume) and {Chapters} (weekly).
     }
 
@@ -383,23 +392,29 @@ class Template {
     const nameRow = Object.assign(document.createElement("tr"), {
       innerHTML: "",
     });
-    
+
     const nameLabelCell = document.createElement("td");
-    nameLabelCell.appendChild(Interface.createLabel("templateName", "Template name"));
-    
+    nameLabelCell.appendChild(
+      Interface.createLabel("templateName", "Template name")
+    );
+
     const nameValueCell = document.createElement("td");
-    nameValueCell.appendChild(Object.assign(document.createElement("span"), {
-      name: "kfbc-template-name",
-      textContent: templateName,
-    }));
-    
+    nameValueCell.appendChild(
+      Object.assign(document.createElement("span"), {
+        name: "kfbc-template-name",
+        textContent: templateName,
+      })
+    );
+
     nameRow.append(nameLabelCell, nameValueCell);
     templateTableTable.appendChild(nameRow);
 
     const markdownRow = document.createElement("tr");
     const markdownLabelCell = document.createElement("td");
-    markdownLabelCell.appendChild(Interface.createLabel("template-markdown", "Template markdown"));
-    
+    markdownLabelCell.appendChild(
+      Interface.createLabel("template-markdown", "Template markdown")
+    );
+
     const markdownValueCell = document.createElement("td");
     const markdownTextArea = Object.assign(document.createElement("textarea"), {
       name: "kfbc-template-markdown",
@@ -407,12 +422,12 @@ class Template {
       cols: 100,
       textContent: templateMarkdown,
     });
-    
+
     // Sync updates back to the series object.
     markdownTextArea.addEventListener("input", (e) => {
       series.templates[templateName] = e.target.value;
     });
-    
+
     markdownValueCell.appendChild(markdownTextArea);
     markdownRow.append(markdownLabelCell, markdownValueCell);
     templateTableTable.appendChild(markdownRow);
