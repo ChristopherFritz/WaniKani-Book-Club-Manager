@@ -507,18 +507,6 @@ class Series {
         action: () => Interface.addNewVolumeLink(this),
         display: "none",
       },
-      {
-        id: "add-new-chapter",
-        text: "➕ Add a chapter",
-        action: () => Interface.addNewChapter(this),
-        display: "none",
-      },
-      {
-        id: "add-new-week",
-        text: "➕ Add a week",
-        action: () => Interface.addNewWeek(this),
-        display: "none",
-      },
     ];
 
     volumeButtonsDiv.append(

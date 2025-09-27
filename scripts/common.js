@@ -24,12 +24,12 @@ class SyncUtils {
   static createSyncHandler(object, validator = null) {
     return function () {
       try {
-        if (!object || typeof object !== 'object') {
-          throw new Error('Invalid target object for sync handler');
+        if (!object || typeof object !== "object") {
+          throw new Error("Invalid target object for sync handler");
         }
 
         if (!this.name) {
-          throw new Error('Input element missing name attribute');
+          throw new Error("Input element missing name attribute");
         }
 
         let newValue = this.value;
@@ -50,19 +50,21 @@ class SyncUtils {
               this.classList.remove("kfbc-input-success");
             } catch (e) {
               // Element might have been removed from DOM
-              console.warn('Could not remove success class - element may be removed');
+              console.warn(
+                "Could not remove success class - element may be removed"
+              );
             }
           }, 2000);
         }
       } catch (error) {
         console.error("Error updating value:", error);
         const errorMessage = error.message || "Failed to update value";
-        
-        if (typeof Validators !== 'undefined' && Validators.showError) {
+
+        if (typeof Validators !== "undefined" && Validators.showError) {
           Validators.showError(this, errorMessage);
         } else {
           // Fallback error display
-          this.style.borderColor = 'red';
+          this.style.borderColor = "red";
           this.title = errorMessage;
         }
       }
@@ -89,31 +91,185 @@ class SyncUtils {
   static createCheckboxSyncHandler(object) {
     return function () {
       try {
-        if (!object || typeof object !== 'object') {
-          throw new Error('Invalid target object for checkbox sync handler');
+        if (!object || typeof object !== "object") {
+          throw new Error("Invalid target object for checkbox sync handler");
         }
 
         if (!this.name) {
-          throw new Error('Checkbox element missing name attribute');
+          throw new Error("Checkbox element missing name attribute");
         }
 
-        if (typeof Validators !== 'undefined' && Validators.clearError) {
+        if (typeof Validators !== "undefined" && Validators.clearError) {
           Validators.clearError(this);
         }
-        
+
         object[this.name] = this.checked;
       } catch (error) {
         console.error("Error updating checked state:", error);
         const errorMessage = error.message || "Failed to update checkbox";
-        
-        if (typeof Validators !== 'undefined' && Validators.showError) {
+
+        if (typeof Validators !== "undefined" && Validators.showError) {
           Validators.showError(this, errorMessage);
         } else {
           // Fallback error display
-          this.style.borderColor = 'red';
+          this.style.borderColor = "red";
           this.title = errorMessage;
         }
       }
+    };
+  }
+}
+
+/**
+ * Auto-row functionality for tables
+ */
+class AutoRowManager {
+  /**
+   * Sets up auto-row functionality for a table
+   * @param {HTMLElement} table - Table element
+   * @param {Object} options - Configuration options
+   */
+  static setupAutoRows(table, options = {}) {
+    const { createNewRow, getNextRowData, series, entityType } = options;
+
+    table.addEventListener("input", (e) => {
+      this.handleInput(e, table, {
+        createNewRow,
+        getNextRowData,
+        series,
+        entityType,
+      });
+    });
+
+    table.addEventListener("keydown", (e) => {
+      this.handleKeydown(e, table, {
+        createNewRow,
+        getNextRowData,
+        series,
+        entityType,
+      });
+    });
+  }
+
+  /**
+   * Handles input events for auto-row creation
+   */
+  static handleInput(event, table, options) {
+    const input = event.target;
+    if (!input.value.trim()) return;
+
+    const row = input.closest("tr");
+    const tbody = table.querySelector("tbody");
+    const lastRow = tbody.lastElementChild;
+
+    // Only add new row if this is the last row and it has data
+    if (row === lastRow) {
+      this.addNewRow(table, options);
+    }
+  }
+
+  /**
+   * Handles keyboard events for auto-row creation
+   */
+  static handleKeydown(event, table, options) {
+    const input = event.target;
+    const row = input.closest("tr");
+    const tbody = table.querySelector("tbody");
+    const lastRow = tbody.lastElementChild;
+
+    // Handle down arrow or tab on last row
+    if ((event.key === "ArrowDown" || event.key === "Tab") && row === lastRow) {
+      const inputs = Array.from(row.querySelectorAll("input"));
+      const isLastInput =
+        event.key === "Tab" && input === inputs[inputs.length - 1];
+      const isDownArrow = event.key === "ArrowDown";
+
+      if (isLastInput || isDownArrow) {
+        event.preventDefault();
+        this.addNewRow(table, options);
+
+        // Focus on the first input of the new row
+        setTimeout(() => {
+          const newLastRow = tbody.lastElementChild;
+          const firstInput = newLastRow.querySelector("input");
+          if (firstInput) firstInput.focus();
+        }, 10);
+      }
+    }
+  }
+
+  /**
+   * Adds a new row to the table
+   */
+  static addNewRow(table, options) {
+    const { createNewRow, getNextRowData, series, entityType } = options;
+    const tbody = table.querySelector("tbody");
+    const nextRowData = getNextRowData(tbody, series, entityType);
+
+    if (nextRowData) {
+      const newRow = createNewRow(nextRowData, series);
+      tbody.appendChild(newRow);
+    }
+  }
+
+  /**
+   * Gets data for the next chapter row
+   */
+  static getNextChapterData(tbody, series) {
+    const rows = Array.from(tbody.querySelectorAll("tr"));
+    let lastChapterNumber = 0;
+
+    // Find the highest chapter number
+    rows.forEach((row) => {
+      const numberInput = row.querySelector('input[name="number"]');
+      if (numberInput && numberInput.value) {
+        const num = parseInt(numberInput.value);
+        if (!isNaN(num) && num > lastChapterNumber) {
+          lastChapterNumber = num;
+        }
+      }
+    });
+
+    return { chapterNumber: lastChapterNumber + 1 };
+  }
+
+  /**
+   * Gets data for the next week row
+   */
+  static getNextWeekData(tbody, series) {
+    const rows = Array.from(tbody.querySelectorAll("tr"));
+    let lastWeekNumber = 0;
+    let lastDate = null;
+
+    // Find the highest week number and latest date
+    rows.forEach((row) => {
+      const numberInput = row.querySelector('input[name="number"]');
+      const dateInput = row.querySelector('input[name="startDate"]');
+
+      if (numberInput && numberInput.value) {
+        const num = parseInt(numberInput.value);
+        if (!isNaN(num) && num > lastWeekNumber) {
+          lastWeekNumber = num;
+        }
+      }
+
+      if (dateInput && dateInput.value) {
+        lastDate = new Date(dateInput.value);
+      }
+    });
+
+    // Calculate next week's date (7 days later)
+    let nextDate = "";
+    if (lastDate && !isNaN(lastDate.getTime())) {
+      const nextWeekDate = new Date(
+        lastDate.getTime() + 7 * 24 * 60 * 60 * 1000
+      );
+      nextDate = nextWeekDate.toISOString().substring(0, 10);
+    }
+
+    return {
+      weekNumber: lastWeekNumber + 1,
+      startDate: nextDate,
     };
   }
 }

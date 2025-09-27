@@ -51,7 +51,7 @@ dropZone.addEventListener("drop", (e) => {
 
     // Get first dragged file.
     const file = e.dataTransfer.files[0];
-    
+
     // Validate file size (limit to 10MB)
     const maxSize = 10 * 1024 * 1024; // 10MB
     if (file.size > maxSize) {
@@ -60,9 +60,10 @@ dropZone.addEventListener("drop", (e) => {
     }
 
     // Check file type - allow both .json files and files without extension
-    const isJsonFile = file.type === "application/json" || 
-                      file.name.toLowerCase().endsWith('.json') ||
-                      file.type === "";
+    const isJsonFile =
+      file.type === "application/json" ||
+      file.name.toLowerCase().endsWith(".json") ||
+      file.type === "";
 
     if (!isJsonFile) {
       ErrorMessage.error("Please drag a JSON file.");
@@ -79,7 +80,7 @@ dropZone.addEventListener("drop", (e) => {
           bookList.selectedIndex = 0;
         }
       } catch (error) {
-        ErrorMessage.handleError(error, 'Processing dropped file');
+        ErrorMessage.handleError(error, "Processing dropped file");
       }
     });
 
@@ -89,14 +90,14 @@ dropZone.addEventListener("drop", (e) => {
 
     reader.readAsText(file);
   } catch (error) {
-    ErrorMessage.handleError(error, 'Handling file drop');
+    ErrorMessage.handleError(error, "Handling file drop");
   }
 });
 
 function loadFromStorage(title) {
   try {
     ErrorMessage.clear();
-    
+
     if (!title || title.trim() === "") {
       loadFromFileText("{}");
       return;
@@ -121,8 +122,11 @@ function loadFromStorage(title) {
     if (!targetDiv) {
       throw new Error("Content container not found");
     }
-    
-    targetDiv.replaceWith(series.toHtml(series));
+
+    const newContent = series.toHtml(series);
+    // Ensure the new content is visible
+    newContent.style.removeProperty("display");
+    targetDiv.replaceWith(newContent);
     Interface.refreshButtons();
 
     // Initialize table and form navigation after loading
@@ -141,8 +145,8 @@ function loadFromStorage(title) {
 function loadFromFileText(text) {
   try {
     ErrorMessage.clear();
-    
-    if (!text || typeof text !== 'string') {
+
+    if (!text || typeof text !== "string") {
       throw new Error("Invalid file content");
     }
 
@@ -160,13 +164,11 @@ function loadFromFileText(text) {
     if (!targetDiv) {
       throw new Error("Content container not found");
     }
-    
-    targetDiv.replaceWith(series.toHtml(series));
 
-    const contentDiv = document.getElementById("kfbc-content");
-    if (contentDiv) {
-      contentDiv.style.removeProperty("display");
-    }
+    const newContent = series.toHtml(series);
+    // Ensure the new content is visible
+    newContent.style.removeProperty("display");
+    targetDiv.replaceWith(newContent);
 
     Interface.showSeriesSection("series");
     Interface.refreshButtons();
@@ -180,20 +182,23 @@ function loadFromFileText(text) {
       ErrorMessage.success("File loaded successfully");
     }
   } catch (error) {
-    ErrorMessage.handleError(error, 'Loading file content');
-    
+    ErrorMessage.handleError(error, "Loading file content");
+
     // Create minimal fallback series if JSON parsing completely fails
     try {
       // eslint-disable-next-line no-global-assign, no-native-reassign
       series = Series.fromJson({});
       const targetDiv = document.getElementById("kfbc-content");
       if (targetDiv) {
-        targetDiv.replaceWith(series.toHtml(series));
+        const newContent = series.toHtml(series);
+        // Ensure the new content is visible
+        newContent.style.removeProperty("display");
+        targetDiv.replaceWith(newContent);
       }
       Interface.refreshButtons();
     } catch (fallbackError) {
-      console.error('Critical error during fallback:', fallbackError);
-      ErrorMessage.error('Critical error occurred. Please refresh the page.');
+      console.error("Critical error during fallback:", fallbackError);
+      ErrorMessage.error("Critical error occurred. Please refresh the page.");
     }
   }
 }
@@ -201,11 +206,13 @@ function loadFromFileText(text) {
 function addTemplateListItem(templateName, selectItem) {
   const templatesList = document.getElementById("kfbc-templates-list");
 
-  templatesList.appendChild(Object.assign(document.createElement("option"), {
-    selected: selectItem || false,
-    textContent: templateName,
-    value: templateName.replaceAll(" ", ""),
-  }));
+  templatesList.appendChild(
+    Object.assign(document.createElement("option"), {
+      selected: selectItem || false,
+      textContent: templateName,
+      value: templateName.replaceAll(" ", ""),
+    })
+  );
 }
 
 function addTemplateTable(templateName, templateText, isFirstTemplate) {
@@ -229,11 +236,13 @@ function displayTemplate(templateList) {
 }
 
 function addVolumeToList(volumesList, volumeNumber, selectVolume) {
-  volumesList.appendChild(Object.assign(document.createElement("option"), {
-    selected: selectVolume || false,
-    textContent: `Volume ${volumeNumber}`,
-    value: `volume${volumeNumber}`,
-  }));
+  volumesList.appendChild(
+    Object.assign(document.createElement("option"), {
+      selected: selectVolume || false,
+      textContent: `Volume ${volumeNumber}`,
+      value: `volume${volumeNumber}`,
+    })
+  );
 }
 
 function addLink(address, volumeContainer) {

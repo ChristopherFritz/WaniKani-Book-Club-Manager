@@ -213,11 +213,7 @@ class Interface {
           `div[id="kfbc-volume${volume.volumeNumber}"] div[name="kfbc-${name}"]`
         )
       ),
-      ...[
-        "kfbc-add-new-volume-link",
-        "kfbc-add-new-chapter",
-        "kfbc-add-new-week",
-      ].map((id) => document.getElementById(id)),
+      ...["kfbc-add-new-volume-link"].map((id) => document.getElementById(id)),
     ];
 
     elementsToHide
@@ -233,8 +229,8 @@ class Interface {
     // Show appropriate add button and set display style
     const sectionConfig = {
       links: { button: "kfbc-add-new-volume-link", display: "block" },
-      chapters: { button: "kfbc-add-new-chapter", display: "block" },
-      weeks: { button: "kfbc-add-new-week", display: "block" },
+      chapters: { display: "block" },
+      weeks: { display: "block" },
       volume: { display: "grid" },
     };
 

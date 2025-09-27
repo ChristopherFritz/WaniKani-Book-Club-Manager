@@ -139,7 +139,6 @@ textarea[name="kfbc-template-markdown"] {
 /* Table navigation styles */
 #kfbc-form input:focus {
   border-color: #007bff;
-  box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
   background-color: var(--d-button-default-bg-color) !important;
   outline: none;
 }
@@ -195,7 +194,7 @@ textarea[name="kfbc-template-markdown"] {
 #kfbc-form #kfbc-series-buttons {
   display: flex;
   justify-content: flex-start;
-  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  background: #f8f9fa;
   border-bottom: 3px solid var(--primary-300);
   margin: 0;
   position: relative;
@@ -244,7 +243,6 @@ textarea[name="kfbc-template-markdown"] {
 }
 
 #kfbc-form #kfbc-series-buttons button:hover {
-  background: rgba(0, 123, 255, 0.08);
   color: var(--primary-300);
   transform: translateY(-1px);
 }
@@ -303,7 +301,6 @@ textarea[name="kfbc-template-markdown"] {
   background: white;
   border: 1px solid #dee2e6;
   border-radius: 0 0 8px 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   z-index: 1000;
   display: none;
   overflow: hidden;
@@ -328,7 +325,7 @@ textarea[name="kfbc-template-markdown"] {
 }
 
 #kfbc-form .kfbc-dropdown-item:hover {
-  background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+  background: #20c997;
   color: white;
   transform: translateX(4px);
 }
@@ -341,7 +338,7 @@ textarea[name="kfbc-template-markdown"] {
 #kfbc-form #kfbc-volume-buttons {
   display: flex;
   align-items: center;
-  background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+  background: #f8f9fa;
   border-top: 1px solid #e9ecef;
   padding: 12px 16px;
   gap: 12px;
@@ -361,18 +358,15 @@ textarea[name="kfbc-template-markdown"] {
   min-width: 140px;
   height: 40px;
   transition: all 0.3s ease;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
 #kfbc-form #kfbc-volume-buttons #kfbc-volumes-list:hover {
   border-color: var(--primary-300);
-  box-shadow: 0 4px 8px rgba(0, 123, 255, 0.15);
 }
 
 #kfbc-form #kfbc-volume-buttons #kfbc-volumes-list:focus {
   outline: none;
   border-color: var(--primary-300);
-  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.15);
 }
 
 /* Navigation Buttons - Modern Pill Style */
@@ -399,20 +393,13 @@ textarea[name="kfbc-template-markdown"] {
   left: -100%;
   width: 100%;
   height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.2),
-    transparent
-  );
-  transition: left 0.5s ease;
+  background: rgba(255, 255, 255, 0.2);
 }
 
 #kfbc-form #kfbc-volume-buttons button:not([id*="add-"]):hover {
   background: rgba(0, 123, 255, 0.15);
   border-color: var(--primary-300);
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 123, 255, 0.25);
 }
 
 #kfbc-form #kfbc-volume-buttons button:not([id*="add-"]):hover::before {
@@ -424,27 +411,24 @@ textarea[name="kfbc-template-markdown"] {
   color: white;
   border-color: var(--primary-300);
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 123, 255, 0.3);
 }
 
 /* Removed - Add Volume button moved to dropdown */
 
 /* Contextual Action Buttons */
 #kfbc-form #kfbc-volume-buttons button[id*="add-"] {
-  background: linear-gradient(135deg, #ffc107 0%, #fd7e14 100%);
+  background: #fd7e14;
   color: white;
   font-weight: 500;
   border: none;
   padding: 8px 16px;
   border-radius: 18px;
   transition: all 0.3s ease;
-  box-shadow: 0 2px 8px rgba(255, 193, 7, 0.3);
 }
 
 #kfbc-form #kfbc-volume-buttons button[id*="add-"]:hover {
-  background: linear-gradient(135deg, #e0a800 0%, #dc3545 100%);
+  background: #dc3545;
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(255, 193, 7, 0.4);
 }
 
 /* Enhanced Focus States */
@@ -510,7 +494,6 @@ textarea[name="kfbc-template-markdown"] {
   opacity: 0.5;
   cursor: not-allowed;
   transform: none !important;
-  box-shadow: none !important;
 }
 
 #kfbc-form #kfbc-series-buttons button:disabled:hover,

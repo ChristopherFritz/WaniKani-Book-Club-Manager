@@ -162,21 +162,47 @@ class Volume {
 
     const chaptersTableHead = document.createElement("thead");
     const chaptersHeaderRow = document.createElement("tr");
-    
-    chaptersHeaderRow.append(...["Number", "Title", "Remove"].map(headerText =>
-      Object.assign(document.createElement("th"), {
-        textContent: headerText,
-      })
-    ));
-    
+
+    chaptersHeaderRow.append(
+      ...["Number", "Title", "Remove"].map((headerText) =>
+        Object.assign(document.createElement("th"), {
+          textContent: headerText,
+        })
+      )
+    );
+
     chaptersTableHead.appendChild(chaptersHeaderRow);
     chaptersTable.appendChild(chaptersTableHead);
 
     const chaptersTableBody = document.createElement("tbody");
+
+    // Add existing chapters
     for (const [chapterNumber, chapter] of Object.entries(this.chapters)) {
       chaptersTableBody.appendChild(chapter.toHtml(series));
     }
+
+    // Add initial empty row if no chapters exist
+    if (Object.keys(this.chapters).length === 0) {
+      const initialChapter = new Chapter({ chapterNumber: 1 });
+      this.chapters[1] = initialChapter;
+      chaptersTableBody.appendChild(initialChapter.toHtml(series));
+    }
+
     chaptersTable.appendChild(chaptersTableBody);
+
+    // Setup auto-row functionality
+    AutoRowManager.setupAutoRows(chaptersTable, {
+      createNewRow: (data, series) => {
+        const selectedVolume = series.selectedVolume();
+        const newChapter = new Chapter(data);
+        selectedVolume.chapters[data.chapterNumber] = newChapter;
+        return newChapter.toHtml(series);
+      },
+      getNextRowData: AutoRowManager.getNextChapterData,
+      series: series,
+      entityType: "chapter",
+    });
+
     chaptersDiv.appendChild(chaptersTable);
     volumeDiv.appendChild(chaptersDiv);
 
@@ -189,25 +215,57 @@ class Volume {
 
     const weeksTableHead = document.createElement("thead");
     const weeksHeaderRow = document.createElement("tr");
-    
+
     const weekHeaders = [
-      "Week", "Thread", "Start Date", "Chapters", "Start Page", "End Page", "Remove"
+      "Week",
+      "Thread",
+      "Start Date",
+      "Chapters",
+      "Start Page",
+      "End Page",
+      "Remove",
     ];
-    
-    weeksHeaderRow.append(...weekHeaders.map(headerText =>
-      Object.assign(document.createElement("th"), {
-        textContent: headerText,
-      })
-    ));
-    
+
+    weeksHeaderRow.append(
+      ...weekHeaders.map((headerText) =>
+        Object.assign(document.createElement("th"), {
+          textContent: headerText,
+        })
+      )
+    );
+
     weeksTableHead.appendChild(weeksHeaderRow);
     weeksTable.appendChild(weeksTableHead);
 
     const weeksTableBody = document.createElement("tbody");
+
+    // Add existing weeks
     for (const [weekNumber, week] of Object.entries(this.weeks)) {
       weeksTableBody.appendChild(week.toHtml(series));
     }
+
+    // Add initial empty row if no weeks exist
+    if (Object.keys(this.weeks).length === 0) {
+      const initialWeek = new Week({ weekNumber: 1 });
+      this.weeks[1] = initialWeek;
+      weeksTableBody.appendChild(initialWeek.toHtml(series));
+    }
+
     weeksTable.appendChild(weeksTableBody);
+
+    // Setup auto-row functionality
+    AutoRowManager.setupAutoRows(weeksTable, {
+      createNewRow: (data, series) => {
+        const selectedVolume = series.selectedVolume();
+        const newWeek = new Week(data);
+        selectedVolume.weeks[data.weekNumber] = newWeek;
+        return newWeek.toHtml(series);
+      },
+      getNextRowData: AutoRowManager.getNextWeekData,
+      series: series,
+      entityType: "week",
+    });
+
     weeksDiv.appendChild(weeksTable);
     volumeDiv.appendChild(weeksDiv);
 

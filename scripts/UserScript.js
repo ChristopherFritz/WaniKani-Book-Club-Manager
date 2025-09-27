@@ -25,14 +25,13 @@ GM_addStyle(`body#kfbc-form {
   height: 100vh;
 }
 
-#kfbc-form select {
+#kfbc-form select:not(#kfbc-volumes-list) {
   height: 1.5em;
 }
-#kfbc-form button {
+#kfbc-form
+  button:not(#kfbc-series-buttons button):not(#kfbc-volume-buttons button) {
   height: 1.7em;
 }
-#kfbc-form #kfbc-series-buttons button + button,
-#kfbc-form #kfbc-volume-buttons button + button,
 #kfbc-form #kfbc-add-new-template-container button {
   margin-left: 4px;
 }
@@ -64,12 +63,7 @@ GM_addStyle(`body#kfbc-form {
 #kfbc-form #kfbc-volumes {
   margin-top: 1em;
 }
-#kfbc-form #kfbc-volumes-list {
-  min-width: 100px;
-}
-#kfbc-form #kfbc-add-new-volume {
-  margin-bottom: 4px;
-}
+/* Removed - now handled by navigation-specific styles */
 
 #kfbc-form #kfbc-templates {
   margin-top: 1em;
@@ -205,6 +199,347 @@ textarea[name="kfbc-template-markdown"] {
   border-left-width: 5px;
   padding: 5px 18px;
   margin-bottom: 14px;
+}
+
+/* =========================================
+   MODERN NAVIGATION DESIGN SYSTEM
+   ========================================= */
+
+/* Navigation Container */
+#kfbc-form .kfbc-navigation-container {
+  margin-bottom: 1.5rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  overflow: hidden;
+  background: white;
+}
+
+/* Primary Navigation (Series Level) */
+#kfbc-form #kfbc-series-buttons {
+  display: flex;
+  justify-content: flex-start;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  border-bottom: 3px solid var(--primary-300);
+  margin: 0;
+  position: relative;
+}
+
+#kfbc-form #kfbc-series-buttons::before {
+  content: "";
+  position: absolute;
+  bottom: -3px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--primary-300);
+  z-index: 1;
+}
+
+#kfbc-form #kfbc-series-buttons button {
+  background: transparent;
+  border: none;
+  padding: 16px 24px;
+  margin: 0;
+  font-weight: 600;
+  font-size: 1rem;
+  color: #495057;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  position: relative;
+  flex: 1;
+  text-align: center;
+  border-radius: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+#kfbc-form #kfbc-series-buttons button::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 4px;
+  background: var(--primary-300);
+  transition: width 0.3s ease;
+  z-index: 2;
+}
+
+#kfbc-form #kfbc-series-buttons button:hover {
+  background: rgba(0, 123, 255, 0.08);
+  color: var(--primary-300);
+  transform: translateY(-1px);
+}
+
+#kfbc-form #kfbc-series-buttons button:hover::before {
+  width: 60%;
+}
+
+#kfbc-form #kfbc-series-buttons button.active {
+  background: var(--primary-300);
+  color: white;
+  transform: translateY(-2px);
+  z-index: 3;
+}
+
+#kfbc-form #kfbc-series-buttons button.active::before {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* Dropdown Navigation Styles */
+#kfbc-form .kfbc-dropdown {
+  position: relative;
+  flex: 1;
+}
+
+#kfbc-form .kfbc-dropdown-button {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 100%;
+}
+
+#kfbc-form .kfbc-dropdown-arrow {
+  position: absolute;
+  right: 12px;
+  font-size: 0.8rem;
+  transition: transform 0.3s ease;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+#kfbc-form .kfbc-dropdown-arrow:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: scale(1.1);
+}
+
+#kfbc-form .kfbc-dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: white;
+  border: 1px solid #dee2e6;
+  border-radius: 0 0 8px 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  z-index: 1000;
+  display: none;
+  overflow: hidden;
+}
+
+#kfbc-form .kfbc-dropdown-item {
+  width: 100%;
+  padding: 12px 20px;
+  border: none;
+  background: white;
+  color: #495057;
+  font-weight: 500;
+  font-size: 0.95rem;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border-bottom: 1px solid #f8f9fa;
+}
+
+#kfbc-form .kfbc-dropdown-item:last-child {
+  border-bottom: none;
+}
+
+#kfbc-form .kfbc-dropdown-item:hover {
+  background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+  color: white;
+  transform: translateX(4px);
+}
+
+#kfbc-form .kfbc-dropdown-item:active {
+  transform: translateX(2px);
+}
+
+/* Secondary Navigation (Volume Level) */
+#kfbc-form #kfbc-volume-buttons {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+  border-top: 1px solid #e9ecef;
+  padding: 12px 16px;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-height: 60px;
+}
+
+/* Volume Dropdown - Modern Input Style */
+#kfbc-form #kfbc-volume-buttons #kfbc-volumes-list {
+  background: white;
+  border: 2px solid #e9ecef;
+  border-radius: 8px;
+  padding: 8px 16px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: #495057;
+  min-width: 140px;
+  height: 40px;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+#kfbc-form #kfbc-volume-buttons #kfbc-volumes-list:hover {
+  border-color: var(--primary-300);
+  box-shadow: 0 4px 8px rgba(0, 123, 255, 0.15);
+}
+
+#kfbc-form #kfbc-volume-buttons #kfbc-volumes-list:focus {
+  outline: none;
+  border-color: var(--primary-300);
+  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.15);
+}
+
+/* Navigation Buttons - Modern Pill Style */
+#kfbc-form #kfbc-volume-buttons button:not([id*="add-"]) {
+  background: rgba(0, 123, 255, 0.1);
+  border: 2px solid transparent;
+  padding: 8px 16px;
+  margin: 0;
+  font-weight: 500;
+  font-size: 0.9rem;
+  color: var(--primary-300);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  border-radius: 20px;
+  white-space: nowrap;
+  position: relative;
+  overflow: hidden;
+}
+
+#kfbc-form #kfbc-volume-buttons button:not([id*="add-"])::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.2),
+    transparent
+  );
+  transition: left 0.5s ease;
+}
+
+#kfbc-form #kfbc-volume-buttons button:not([id*="add-"]):hover {
+  background: rgba(0, 123, 255, 0.15);
+  border-color: var(--primary-300);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 123, 255, 0.25);
+}
+
+#kfbc-form #kfbc-volume-buttons button:not([id*="add-"]):hover::before {
+  left: 100%;
+}
+
+#kfbc-form #kfbc-volume-buttons button.active:not([id*="add-"]) {
+  background: var(--primary-300);
+  color: white;
+  border-color: var(--primary-300);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 123, 255, 0.3);
+}
+
+/* Removed - Add Volume button moved to dropdown */
+
+/* Contextual Action Buttons */
+#kfbc-form #kfbc-volume-buttons button[id*="add-"] {
+  background: linear-gradient(135deg, #ffc107 0%, #fd7e14 100%);
+  color: white;
+  font-weight: 500;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 18px;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 8px rgba(255, 193, 7, 0.3);
+}
+
+#kfbc-form #kfbc-volume-buttons button[id*="add-"]:hover {
+  background: linear-gradient(135deg, #e0a800 0%, #dc3545 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(255, 193, 7, 0.4);
+}
+
+/* Enhanced Focus States */
+#kfbc-form #kfbc-series-buttons button:focus,
+#kfbc-form #kfbc-volume-buttons button:focus,
+#kfbc-form #kfbc-volume-buttons select:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(0, 123, 255, 0.25);
+  z-index: 10;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  #kfbc-form #kfbc-series-buttons {
+    flex-wrap: wrap;
+  }
+
+  #kfbc-form #kfbc-series-buttons button {
+    flex: 1 1 calc(50% - 2px);
+    font-size: 0.9rem;
+    padding: 14px 16px;
+  }
+
+  #kfbc-form #kfbc-volume-buttons {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  #kfbc-form #kfbc-volume-buttons #kfbc-volumes-list {
+    width: 100%;
+    margin-bottom: 8px;
+  }
+
+  #kfbc-form #kfbc-volume-buttons button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Removed - Add Volume button moved to dropdown */
+}
+
+@media (max-width: 480px) {
+  #kfbc-form #kfbc-series-buttons button {
+    flex: 1 1 100%;
+    font-size: 0.85rem;
+    padding: 12px 14px;
+  }
+
+  #kfbc-form .kfbc-dropdown {
+    flex: 1 1 100%;
+  }
+
+  #kfbc-form .kfbc-dropdown-menu {
+    left: 0;
+    right: 0;
+  }
+}
+
+/* Disabled States */
+#kfbc-form #kfbc-series-buttons button:disabled,
+#kfbc-form #kfbc-volume-buttons button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+#kfbc-form #kfbc-series-buttons button:disabled:hover,
+#kfbc-form #kfbc-volume-buttons button:disabled:hover {
+  background: transparent;
+  transform: none;
 }
 `)
 GM_addStyle(`/* https://cssgrid-generator.netlify.app/ */
@@ -401,8 +736,8 @@ class Series {
       const parsed = JSON.parse(stored);
       return this.fromJson(parsed);
     } catch (error) {
-      console.error('Failed to load series from storage:', error);
-      ErrorMessage.handleError(error, 'Loading series data');
+      console.error("Failed to load series from storage:", error);
+      ErrorMessage.handleError(error, "Loading series data");
       return this.fromJson({});
     }
   }
@@ -525,6 +860,12 @@ class Series {
         Interface.showSeriesSection("series");
       })
     );
+    // Create Volumes button with dropdown
+    const currentSeries = this; // Store reference for event handlers
+    const volumesDropdownContainer = document.createElement("div");
+    volumesDropdownContainer.className = "kfbc-dropdown";
+    volumesDropdownContainer.id = "kfbc-volumes-dropdown";
+
     const showVolumesButton = Interface.createButton(
       "show-volumes",
       "Volumes",
@@ -532,8 +873,47 @@ class Series {
         Interface.showSeriesSection("volumes");
       }
     );
-    showVolumesButton.style.color = "blue";
-    seriesButtonsDiv.appendChild(showVolumesButton);
+    showVolumesButton.classList.add("active", "kfbc-dropdown-button");
+
+    // Add dropdown arrow
+    const dropdownArrow = document.createElement("span");
+    dropdownArrow.className = "kfbc-dropdown-arrow";
+    dropdownArrow.innerHTML = "▼";
+    showVolumesButton.appendChild(dropdownArrow);
+
+    // Create dropdown menu
+    const dropdownMenu = document.createElement("div");
+    dropdownMenu.className = "kfbc-dropdown-menu";
+    dropdownMenu.id = "kfbc-volumes-dropdown-menu";
+
+    const addVolumeOption = document.createElement("button");
+    addVolumeOption.className = "kfbc-dropdown-item";
+    addVolumeOption.textContent = "➕ Add a Volume";
+    addVolumeOption.addEventListener("click", (e) => {
+      e.stopPropagation();
+      Interface.addNewVolume(currentSeries);
+      dropdownMenu.style.display = "none";
+    });
+
+    dropdownMenu.appendChild(addVolumeOption);
+
+    // Handle dropdown arrow click
+    dropdownArrow.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const isVisible = dropdownMenu.style.display === "block";
+      dropdownMenu.style.display = isVisible ? "none" : "block";
+    });
+
+    // Hide dropdown when clicking outside
+    document.addEventListener("click", (e) => {
+      if (!volumesDropdownContainer.contains(e.target)) {
+        dropdownMenu.style.display = "none";
+      }
+    });
+
+    volumesDropdownContainer.appendChild(showVolumesButton);
+    volumesDropdownContainer.appendChild(dropdownMenu);
+    seriesButtonsDiv.appendChild(volumesDropdownContainer);
     seriesButtonsDiv.appendChild(
       Interface.createButton("show-templates", "Templates", () => {
         Interface.showSeriesSection("templates");
@@ -752,10 +1132,11 @@ class Series {
     // Add volumes section.
     const volumesDiv = Interface.createDiv("volumes");
     volumesDiv.style.display = "grid"; // none
-    const volumeSelectionDiv = Interface.createDiv();
-    volumeSelectionDiv.appendChild(document.createTextNode("Volume: "));
     const currentVolume = this.currentVolume();
 
+    const volumeButtonsDiv = Interface.createDiv("volume-buttons");
+
+    // Create volume dropdown
     const volumeSelect = Object.assign(document.createElement("select"), {
       id: "kfbc-volumes-list",
     });
@@ -763,26 +1144,18 @@ class Series {
       Interface.displayVolume(volumeSelect, this)
     );
 
-    volumeSelect.append(...Object.entries(this.volumes).map(([volumeNumber, volume]) =>
-      Object.assign(document.createElement("option"), {
-        value: `volume${volumeNumber}`,
-        textContent: `Volume ${volumeNumber}`,
-        selected: currentVolume?.volumeNumber == volumeNumber,
-      })
-    ));
-
-    volumeSelectionDiv.appendChild(volumeSelect);
-
-    volumeSelectionDiv.appendChild(
-      Interface.createButton("add-new-volume", "➕ Add a volume", () => {
-        Interface.addNewVolume(this);
-      })
+    volumeSelect.append(
+      ...Object.entries(this.volumes).map(([volumeNumber, volume]) =>
+        Object.assign(document.createElement("option"), {
+          value: `volume${volumeNumber}`,
+          textContent: `Volume ${volumeNumber}`,
+          selected: currentVolume?.volumeNumber == volumeNumber,
+        })
+      )
     );
-    // TODO: Support removing a volume.
 
-    volumesDiv.appendChild(volumeSelectionDiv);
-
-    const volumeButtonsDiv = Interface.createDiv("volume-buttons");
+    // Add volume dropdown to navigation
+    volumeButtonsDiv.appendChild(volumeSelect);
 
     const volumeButtons = [
       {
@@ -811,23 +1184,20 @@ class Series {
         action: () => Interface.addNewVolumeLink(this),
         display: "none",
       },
-      {
-        id: "add-new-chapter",
-        text: "➕ Add a chapter",
-        action: () => Interface.addNewChapter(this),
-        display: "none",
-      },
-      {
-        id: "add-new-week",
-        text: "➕ Add a week",
-        action: () => Interface.addNewWeek(this),
-        display: "none",
-      },
     ];
 
-    volumeButtonsDiv.append(...volumeButtons.map(({ id, text, action, display }) =>
-      Interface.createButton(id, text, action, display || "")
-    ));
+    volumeButtonsDiv.append(
+      ...volumeButtons.map(({ id, text, action, display }) =>
+        Interface.createButton(id, text, action, display || "")
+      )
+    );
+
+    // Set the Volume button as active by default
+    const volumeButton = volumeButtonsDiv.querySelector("#kfbc-show-volume");
+    if (volumeButton) {
+      volumeButton.classList.add("active");
+    }
+
     volumesDiv.appendChild(volumeButtonsDiv);
 
     const volumesContainer = Interface.createDiv("volumes-container");
@@ -851,16 +1221,21 @@ class Series {
 
     const templateDiv = Interface.createDiv("add-new-template-container");
     templateDiv.appendChild(document.createTextNode("Template: "));
-    const templatesListSelect = Object.assign(document.createElement("select"), {
-      id: "kfbc-templates-list",
-    });
-    
-    templatesListSelect.append(...Object.entries(this.templates).map(([templateName]) =>
-      Object.assign(document.createElement("option"), {
-        value: templateName.replaceAll(" ", ""),
-        textContent: templateName,
-      })
-    ));
+    const templatesListSelect = Object.assign(
+      document.createElement("select"),
+      {
+        id: "kfbc-templates-list",
+      }
+    );
+
+    templatesListSelect.append(
+      ...Object.entries(this.templates).map(([templateName]) =>
+        Object.assign(document.createElement("option"), {
+          value: templateName.replaceAll(" ", ""),
+          textContent: templateName,
+        })
+      )
+    );
     templatesListSelect.addEventListener("input", () => {
       const templateKey = `kfbc-template-${templatesListSelect.value}`;
       const templateName =
@@ -932,21 +1307,21 @@ class Series {
     try {
       const filename = this.bookTitle;
       const text = JSON.stringify(this, null, 2); // Pretty print JSON
-      
+
       // Create and trigger download
       const element = Object.assign(document.createElement("a"), {
         href: `data:application/json;charset=utf-8,${encodeURIComponent(text)}`,
         download: `${filename}.json`,
-        style: { display: "none" }
+        style: { display: "none" },
       });
 
       document.body.appendChild(element);
       element.click();
       document.body.removeChild(element);
-      
+
       ErrorMessage.success("File downloaded successfully");
     } catch (error) {
-      ErrorMessage.handleError(error, 'Downloading series file');
+      ErrorMessage.handleError(error, "Downloading series file");
     }
   }
 
@@ -966,7 +1341,7 @@ class Series {
 
       const storageKey = `${storagePrefix}${this.bookTitle}`;
       const serialized = JSON.stringify(this);
-      
+
       // Check if localStorage is available and has space
       if (typeof Storage === "undefined") {
         throw new Error("Local storage is not supported");
@@ -1002,21 +1377,23 @@ class Series {
       if (titleChanged) {
         this.deleteFromStorage(false);
       }
-      
+
       // Save to localStorage
       localStorage.setItem(storageKey, serialized);
-      
+
       if (titleChanged || isNewSeries) {
         // Add and select new book list entry
-        bookList.appendChild(Object.assign(document.createElement("option"), {
-          textContent: this.bookTitle,
-        }));
+        bookList.appendChild(
+          Object.assign(document.createElement("option"), {
+            textContent: this.bookTitle,
+          })
+        );
         bookList.value = this.bookTitle;
       }
 
       ErrorMessage.success("Series saved successfully");
     } catch (error) {
-      ErrorMessage.handleError(error, 'Saving series');
+      ErrorMessage.handleError(error, "Saving series");
     }
   }
 
@@ -1073,12 +1450,12 @@ class SyncUtils {
   static createSyncHandler(object, validator = null) {
     return function () {
       try {
-        if (!object || typeof object !== 'object') {
-          throw new Error('Invalid target object for sync handler');
+        if (!object || typeof object !== "object") {
+          throw new Error("Invalid target object for sync handler");
         }
 
         if (!this.name) {
-          throw new Error('Input element missing name attribute');
+          throw new Error("Input element missing name attribute");
         }
 
         let newValue = this.value;
@@ -1099,19 +1476,21 @@ class SyncUtils {
               this.classList.remove("kfbc-input-success");
             } catch (e) {
               // Element might have been removed from DOM
-              console.warn('Could not remove success class - element may be removed');
+              console.warn(
+                "Could not remove success class - element may be removed"
+              );
             }
           }, 2000);
         }
       } catch (error) {
         console.error("Error updating value:", error);
         const errorMessage = error.message || "Failed to update value";
-        
-        if (typeof Validators !== 'undefined' && Validators.showError) {
+
+        if (typeof Validators !== "undefined" && Validators.showError) {
           Validators.showError(this, errorMessage);
         } else {
           // Fallback error display
-          this.style.borderColor = 'red';
+          this.style.borderColor = "red";
           this.title = errorMessage;
         }
       }
@@ -1138,31 +1517,185 @@ class SyncUtils {
   static createCheckboxSyncHandler(object) {
     return function () {
       try {
-        if (!object || typeof object !== 'object') {
-          throw new Error('Invalid target object for checkbox sync handler');
+        if (!object || typeof object !== "object") {
+          throw new Error("Invalid target object for checkbox sync handler");
         }
 
         if (!this.name) {
-          throw new Error('Checkbox element missing name attribute');
+          throw new Error("Checkbox element missing name attribute");
         }
 
-        if (typeof Validators !== 'undefined' && Validators.clearError) {
+        if (typeof Validators !== "undefined" && Validators.clearError) {
           Validators.clearError(this);
         }
-        
+
         object[this.name] = this.checked;
       } catch (error) {
         console.error("Error updating checked state:", error);
         const errorMessage = error.message || "Failed to update checkbox";
-        
-        if (typeof Validators !== 'undefined' && Validators.showError) {
+
+        if (typeof Validators !== "undefined" && Validators.showError) {
           Validators.showError(this, errorMessage);
         } else {
           // Fallback error display
-          this.style.borderColor = 'red';
+          this.style.borderColor = "red";
           this.title = errorMessage;
         }
       }
+    };
+  }
+}
+
+/**
+ * Auto-row functionality for tables
+ */
+class AutoRowManager {
+  /**
+   * Sets up auto-row functionality for a table
+   * @param {HTMLElement} table - Table element
+   * @param {Object} options - Configuration options
+   */
+  static setupAutoRows(table, options = {}) {
+    const { createNewRow, getNextRowData, series, entityType } = options;
+
+    table.addEventListener("input", (e) => {
+      this.handleInput(e, table, {
+        createNewRow,
+        getNextRowData,
+        series,
+        entityType,
+      });
+    });
+
+    table.addEventListener("keydown", (e) => {
+      this.handleKeydown(e, table, {
+        createNewRow,
+        getNextRowData,
+        series,
+        entityType,
+      });
+    });
+  }
+
+  /**
+   * Handles input events for auto-row creation
+   */
+  static handleInput(event, table, options) {
+    const input = event.target;
+    if (!input.value.trim()) return;
+
+    const row = input.closest("tr");
+    const tbody = table.querySelector("tbody");
+    const lastRow = tbody.lastElementChild;
+
+    // Only add new row if this is the last row and it has data
+    if (row === lastRow) {
+      this.addNewRow(table, options);
+    }
+  }
+
+  /**
+   * Handles keyboard events for auto-row creation
+   */
+  static handleKeydown(event, table, options) {
+    const input = event.target;
+    const row = input.closest("tr");
+    const tbody = table.querySelector("tbody");
+    const lastRow = tbody.lastElementChild;
+
+    // Handle down arrow or tab on last row
+    if ((event.key === "ArrowDown" || event.key === "Tab") && row === lastRow) {
+      const inputs = Array.from(row.querySelectorAll("input"));
+      const isLastInput =
+        event.key === "Tab" && input === inputs[inputs.length - 1];
+      const isDownArrow = event.key === "ArrowDown";
+
+      if (isLastInput || isDownArrow) {
+        event.preventDefault();
+        this.addNewRow(table, options);
+
+        // Focus on the first input of the new row
+        setTimeout(() => {
+          const newLastRow = tbody.lastElementChild;
+          const firstInput = newLastRow.querySelector("input");
+          if (firstInput) firstInput.focus();
+        }, 10);
+      }
+    }
+  }
+
+  /**
+   * Adds a new row to the table
+   */
+  static addNewRow(table, options) {
+    const { createNewRow, getNextRowData, series, entityType } = options;
+    const tbody = table.querySelector("tbody");
+    const nextRowData = getNextRowData(tbody, series, entityType);
+
+    if (nextRowData) {
+      const newRow = createNewRow(nextRowData, series);
+      tbody.appendChild(newRow);
+    }
+  }
+
+  /**
+   * Gets data for the next chapter row
+   */
+  static getNextChapterData(tbody, series) {
+    const rows = Array.from(tbody.querySelectorAll("tr"));
+    let lastChapterNumber = 0;
+
+    // Find the highest chapter number
+    rows.forEach((row) => {
+      const numberInput = row.querySelector('input[name="number"]');
+      if (numberInput && numberInput.value) {
+        const num = parseInt(numberInput.value);
+        if (!isNaN(num) && num > lastChapterNumber) {
+          lastChapterNumber = num;
+        }
+      }
+    });
+
+    return { chapterNumber: lastChapterNumber + 1 };
+  }
+
+  /**
+   * Gets data for the next week row
+   */
+  static getNextWeekData(tbody, series) {
+    const rows = Array.from(tbody.querySelectorAll("tr"));
+    let lastWeekNumber = 0;
+    let lastDate = null;
+
+    // Find the highest week number and latest date
+    rows.forEach((row) => {
+      const numberInput = row.querySelector('input[name="number"]');
+      const dateInput = row.querySelector('input[name="startDate"]');
+
+      if (numberInput && numberInput.value) {
+        const num = parseInt(numberInput.value);
+        if (!isNaN(num) && num > lastWeekNumber) {
+          lastWeekNumber = num;
+        }
+      }
+
+      if (dateInput && dateInput.value) {
+        lastDate = new Date(dateInput.value);
+      }
+    });
+
+    // Calculate next week's date (7 days later)
+    let nextDate = "";
+    if (lastDate && !isNaN(lastDate.getTime())) {
+      const nextWeekDate = new Date(
+        lastDate.getTime() + 7 * 24 * 60 * 60 * 1000
+      );
+      nextDate = nextWeekDate.toISOString().substring(0, 10);
+    }
+
+    return {
+      weekNumber: lastWeekNumber + 1,
+      startDate: nextDate,
     };
   }
 }
@@ -1719,7 +2252,7 @@ class TableNavigator {
 
 class Interface {
   /** Streamlined creation of div elements. */
-  static createDiv(id = "", display = "block") {
+  static createDiv(id = "", display = "flex") {
     const div = document.createElement("div");
     // TODO: Are any of these DIV IDs required, or can this be removed?
     if (id !== "") {
@@ -1749,7 +2282,7 @@ class Interface {
     // Set validation attributes using modern property assignment
     const optionsMap = {
       required: "required",
-      placeholder: "placeholder", 
+      placeholder: "placeholder",
       maxLength: "maxlength",
       min: "min",
       max: "max",
@@ -1837,12 +2370,16 @@ class Interface {
     const bookList = document.getElementById("kfbc-book-list");
 
     keys
-      .filter(key => key.startsWith(storagePrefix) && localStorage.getItem(key))
-      .forEach(key => {
+      .filter(
+        (key) => key.startsWith(storagePrefix) && localStorage.getItem(key)
+      )
+      .forEach((key) => {
         const value = JSON.parse(localStorage.getItem(key));
-        bookList.appendChild(Object.assign(document.createElement("option"), {
-          textContent: value.bookTitle,
-        }));
+        bookList.appendChild(
+          Object.assign(document.createElement("option"), {
+            textContent: value.bookTitle,
+          })
+        );
       });
   }
 
@@ -1862,29 +2399,37 @@ class Interface {
     if (volumes.childElementCount === 0) {
       return;
     }
-    volumes.querySelector('div[id="kfbc-series"]').style.display = "none";
-    volumes.querySelector('div[id="kfbc-volumes"]').style.display = "none";
-    volumes.querySelector('div[id="kfbc-templates"]').style.display = "none";
-    volumes.querySelector('div[id="kfbc-vocabulary"]').style.display = "none";
 
-    volumes
-      .querySelector('button[id="kfbc-show-series"]')
-      .style.removeProperty("color");
-    volumes
-      .querySelector('button[id="kfbc-show-volumes"]')
-      .style.removeProperty("color");
-    volumes
-      .querySelector('button[id="kfbc-show-templates"]')
-      .style.removeProperty("color");
-    volumes
-      .querySelector('button[id="kfbc-show-vocabulary"]')
-      .style.removeProperty("color");
+    // Hide all sections
+    const sections = ["series", "volumes", "templates", "vocabulary"];
+    sections.forEach((section) => {
+      const sectionElement = volumes.querySelector(`div[id="kfbc-${section}"]`);
+      if (sectionElement) {
+        sectionElement.style.display = "none";
+      }
+    });
 
-    volumes.querySelector(`div[id="kfbc-${sectionToShow}"]`).style.display =
-      "grid";
-    volumes.querySelector(
+    // Remove active class from all series buttons
+    const seriesButtons = volumes.querySelectorAll(
+      "#kfbc-series-buttons button"
+    );
+    seriesButtons.forEach((button) => button.classList.remove("active"));
+
+    // Show target section
+    const targetSection = volumes.querySelector(
+      `div[id="kfbc-${sectionToShow}"]`
+    );
+    if (targetSection) {
+      targetSection.style.display = "grid";
+    }
+
+    // Add active class to corresponding button
+    const targetButton = volumes.querySelector(
       `button[id="kfbc-show-${sectionToShow}"]`
-    ).style.color = "blue";
+    );
+    if (targetButton) {
+      targetButton.classList.add("active");
+    }
   }
 
   static showVolumeSection(sectionToShow, seriesREMOVEME) {
@@ -1895,22 +2440,29 @@ class Interface {
 
     // Hide all volume sections and add buttons
     const elementsToHide = [
-      ...["volume", "links", "chapters", "weeks"].map(name => 
-        document.querySelector(`div[id="kfbc-volume${volume.volumeNumber}"] div[name="kfbc-${name}"]`)
+      ...["volume", "links", "chapters", "weeks"].map((name) =>
+        document.querySelector(
+          `div[id="kfbc-volume${volume.volumeNumber}"] div[name="kfbc-${name}"]`
+        )
       ),
-      ...["kfbc-add-new-volume-link", "kfbc-add-new-chapter", "kfbc-add-new-week"]
-        .map(id => document.getElementById(id))
+      ...["kfbc-add-new-volume-link"].map((id) => document.getElementById(id)),
     ];
-    
+
     elementsToHide
-      .filter(element => element)
-      .forEach(element => element.style.display = "none");
+      .filter((element) => element)
+      .forEach((element) => (element.style.display = "none"));
+
+    // Remove active class from all volume buttons (excluding add buttons)
+    const volumeButtons = document.querySelectorAll(
+      '#kfbc-volume-buttons button:not([id*="add-"])'
+    );
+    volumeButtons.forEach((button) => button.classList.remove("active"));
 
     // Show appropriate add button and set display style
     const sectionConfig = {
       links: { button: "kfbc-add-new-volume-link", display: "block" },
-      chapters: { button: "kfbc-add-new-chapter", display: "block" },
-      weeks: { button: "kfbc-add-new-week", display: "block" },
+      chapters: { display: "block" },
+      weeks: { display: "block" },
       volume: { display: "grid" },
     };
 
@@ -1924,7 +2476,17 @@ class Interface {
     const targetElement = document.querySelector(
       `div[id="kfbc-volume${volume.volumeNumber}"] div[name="kfbc-${sectionToShow}"]`
     );
-    if (targetElement) targetElement.style.display = config.display;
+    if (targetElement) {
+      targetElement.style.display = config.display;
+    }
+
+    // Add active class to corresponding button
+    const targetButton = document.querySelector(
+      `button[id="kfbc-show-${sectionToShow}"]`
+    );
+    if (targetButton) {
+      targetButton.classList.add("active");
+    }
   }
 
   static allVolumes() {
@@ -1990,6 +2552,14 @@ class Interface {
     }
 
     this.showVolumeSection("volume");
+
+    // Ensure the Volume button is active by default when switching volumes
+    setTimeout(() => {
+      const volumeButton = document.querySelector("#kfbc-show-volume");
+      if (volumeButton && !volumeButton.classList.contains("active")) {
+        volumeButton.classList.add("active");
+      }
+    }, 50);
   }
 
   // TODO: When updating a chapter number, it needs to update in the dataset and the series object.
@@ -3191,21 +3761,47 @@ class Volume {
 
     const chaptersTableHead = document.createElement("thead");
     const chaptersHeaderRow = document.createElement("tr");
-    
-    chaptersHeaderRow.append(...["Number", "Title", "Remove"].map(headerText =>
-      Object.assign(document.createElement("th"), {
-        textContent: headerText,
-      })
-    ));
-    
+
+    chaptersHeaderRow.append(
+      ...["Number", "Title", "Remove"].map((headerText) =>
+        Object.assign(document.createElement("th"), {
+          textContent: headerText,
+        })
+      )
+    );
+
     chaptersTableHead.appendChild(chaptersHeaderRow);
     chaptersTable.appendChild(chaptersTableHead);
 
     const chaptersTableBody = document.createElement("tbody");
+
+    // Add existing chapters
     for (const [chapterNumber, chapter] of Object.entries(this.chapters)) {
       chaptersTableBody.appendChild(chapter.toHtml(series));
     }
+
+    // Add initial empty row if no chapters exist
+    if (Object.keys(this.chapters).length === 0) {
+      const initialChapter = new Chapter({ chapterNumber: 1 });
+      this.chapters[1] = initialChapter;
+      chaptersTableBody.appendChild(initialChapter.toHtml(series));
+    }
+
     chaptersTable.appendChild(chaptersTableBody);
+
+    // Setup auto-row functionality
+    AutoRowManager.setupAutoRows(chaptersTable, {
+      createNewRow: (data, series) => {
+        const selectedVolume = series.selectedVolume();
+        const newChapter = new Chapter(data);
+        selectedVolume.chapters[data.chapterNumber] = newChapter;
+        return newChapter.toHtml(series);
+      },
+      getNextRowData: AutoRowManager.getNextChapterData,
+      series: series,
+      entityType: "chapter",
+    });
+
     chaptersDiv.appendChild(chaptersTable);
     volumeDiv.appendChild(chaptersDiv);
 
@@ -3218,25 +3814,57 @@ class Volume {
 
     const weeksTableHead = document.createElement("thead");
     const weeksHeaderRow = document.createElement("tr");
-    
+
     const weekHeaders = [
-      "Week", "Thread", "Start Date", "Chapters", "Start Page", "End Page", "Remove"
+      "Week",
+      "Thread",
+      "Start Date",
+      "Chapters",
+      "Start Page",
+      "End Page",
+      "Remove",
     ];
-    
-    weeksHeaderRow.append(...weekHeaders.map(headerText =>
-      Object.assign(document.createElement("th"), {
-        textContent: headerText,
-      })
-    ));
-    
+
+    weeksHeaderRow.append(
+      ...weekHeaders.map((headerText) =>
+        Object.assign(document.createElement("th"), {
+          textContent: headerText,
+        })
+      )
+    );
+
     weeksTableHead.appendChild(weeksHeaderRow);
     weeksTable.appendChild(weeksTableHead);
 
     const weeksTableBody = document.createElement("tbody");
+
+    // Add existing weeks
     for (const [weekNumber, week] of Object.entries(this.weeks)) {
       weeksTableBody.appendChild(week.toHtml(series));
     }
+
+    // Add initial empty row if no weeks exist
+    if (Object.keys(this.weeks).length === 0) {
+      const initialWeek = new Week({ weekNumber: 1 });
+      this.weeks[1] = initialWeek;
+      weeksTableBody.appendChild(initialWeek.toHtml(series));
+    }
+
     weeksTable.appendChild(weeksTableBody);
+
+    // Setup auto-row functionality
+    AutoRowManager.setupAutoRows(weeksTable, {
+      createNewRow: (data, series) => {
+        const selectedVolume = series.selectedVolume();
+        const newWeek = new Week(data);
+        selectedVolume.weeks[data.weekNumber] = newWeek;
+        return newWeek.toHtml(series);
+      },
+      getNextRowData: AutoRowManager.getNextWeekData,
+      series: series,
+      entityType: "week",
+    });
+
     weeksDiv.appendChild(weeksTable);
     volumeDiv.appendChild(weeksDiv);
 
@@ -3404,7 +4032,7 @@ dropZone.addEventListener("drop", (e) => {
 
     // Get first dragged file.
     const file = e.dataTransfer.files[0];
-    
+
     // Validate file size (limit to 10MB)
     const maxSize = 10 * 1024 * 1024; // 10MB
     if (file.size > maxSize) {
@@ -3413,9 +4041,10 @@ dropZone.addEventListener("drop", (e) => {
     }
 
     // Check file type - allow both .json files and files without extension
-    const isJsonFile = file.type === "application/json" || 
-                      file.name.toLowerCase().endsWith('.json') ||
-                      file.type === "";
+    const isJsonFile =
+      file.type === "application/json" ||
+      file.name.toLowerCase().endsWith(".json") ||
+      file.type === "";
 
     if (!isJsonFile) {
       ErrorMessage.error("Please drag a JSON file.");
@@ -3432,7 +4061,7 @@ dropZone.addEventListener("drop", (e) => {
           bookList.selectedIndex = 0;
         }
       } catch (error) {
-        ErrorMessage.handleError(error, 'Processing dropped file');
+        ErrorMessage.handleError(error, "Processing dropped file");
       }
     });
 
@@ -3442,14 +4071,14 @@ dropZone.addEventListener("drop", (e) => {
 
     reader.readAsText(file);
   } catch (error) {
-    ErrorMessage.handleError(error, 'Handling file drop');
+    ErrorMessage.handleError(error, "Handling file drop");
   }
 });
 
 function loadFromStorage(title) {
   try {
     ErrorMessage.clear();
-    
+
     if (!title || title.trim() === "") {
       loadFromFileText("{}");
       return;
@@ -3474,8 +4103,11 @@ function loadFromStorage(title) {
     if (!targetDiv) {
       throw new Error("Content container not found");
     }
-    
-    targetDiv.replaceWith(series.toHtml(series));
+
+    const newContent = series.toHtml(series);
+    // Ensure the new content is visible
+    newContent.style.removeProperty("display");
+    targetDiv.replaceWith(newContent);
     Interface.refreshButtons();
 
     // Initialize table and form navigation after loading
@@ -3494,8 +4126,8 @@ function loadFromStorage(title) {
 function loadFromFileText(text) {
   try {
     ErrorMessage.clear();
-    
-    if (!text || typeof text !== 'string') {
+
+    if (!text || typeof text !== "string") {
       throw new Error("Invalid file content");
     }
 
@@ -3513,13 +4145,11 @@ function loadFromFileText(text) {
     if (!targetDiv) {
       throw new Error("Content container not found");
     }
-    
-    targetDiv.replaceWith(series.toHtml(series));
 
-    const contentDiv = document.getElementById("kfbc-content");
-    if (contentDiv) {
-      contentDiv.style.removeProperty("display");
-    }
+    const newContent = series.toHtml(series);
+    // Ensure the new content is visible
+    newContent.style.removeProperty("display");
+    targetDiv.replaceWith(newContent);
 
     Interface.showSeriesSection("series");
     Interface.refreshButtons();
@@ -3533,20 +4163,23 @@ function loadFromFileText(text) {
       ErrorMessage.success("File loaded successfully");
     }
   } catch (error) {
-    ErrorMessage.handleError(error, 'Loading file content');
-    
+    ErrorMessage.handleError(error, "Loading file content");
+
     // Create minimal fallback series if JSON parsing completely fails
     try {
       // eslint-disable-next-line no-global-assign, no-native-reassign
       series = Series.fromJson({});
       const targetDiv = document.getElementById("kfbc-content");
       if (targetDiv) {
-        targetDiv.replaceWith(series.toHtml(series));
+        const newContent = series.toHtml(series);
+        // Ensure the new content is visible
+        newContent.style.removeProperty("display");
+        targetDiv.replaceWith(newContent);
       }
       Interface.refreshButtons();
     } catch (fallbackError) {
-      console.error('Critical error during fallback:', fallbackError);
-      ErrorMessage.error('Critical error occurred. Please refresh the page.');
+      console.error("Critical error during fallback:", fallbackError);
+      ErrorMessage.error("Critical error occurred. Please refresh the page.");
     }
   }
 }
@@ -3554,11 +4187,13 @@ function loadFromFileText(text) {
 function addTemplateListItem(templateName, selectItem) {
   const templatesList = document.getElementById("kfbc-templates-list");
 
-  templatesList.appendChild(Object.assign(document.createElement("option"), {
-    selected: selectItem || false,
-    textContent: templateName,
-    value: templateName.replaceAll(" ", ""),
-  }));
+  templatesList.appendChild(
+    Object.assign(document.createElement("option"), {
+      selected: selectItem || false,
+      textContent: templateName,
+      value: templateName.replaceAll(" ", ""),
+    })
+  );
 }
 
 function addTemplateTable(templateName, templateText, isFirstTemplate) {
@@ -3582,11 +4217,13 @@ function displayTemplate(templateList) {
 }
 
 function addVolumeToList(volumesList, volumeNumber, selectVolume) {
-  volumesList.appendChild(Object.assign(document.createElement("option"), {
-    selected: selectVolume || false,
-    textContent: `Volume ${volumeNumber}`,
-    value: `volume${volumeNumber}`,
-  }));
+  volumesList.appendChild(
+    Object.assign(document.createElement("option"), {
+      selected: selectVolume || false,
+      textContent: `Volume ${volumeNumber}`,
+      value: `volume${volumeNumber}`,
+    })
+  );
 }
 
 function addLink(address, volumeContainer) {
@@ -3804,4 +4441,8 @@ function loadLinks(links, volumeContainer) {
     popUp.parentElement.removeChild(popUp)
     document.getElementById(iconId).textContent = closedIcon
   }
+
+  setTimeout(() => {
+    InterfaceNavigationEnhancements.initializeNavigation();
+}, 200);
 })()
