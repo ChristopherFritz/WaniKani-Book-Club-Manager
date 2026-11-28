@@ -37,6 +37,19 @@ body#kfbc-form {
   margin-bottom: 5px;
 }
 
+/* Top buttons styling */
+#kfbc-form #kfbc-top-buttons button {
+  height: 1.7em;
+  font-size: 0.85em;
+  padding: 0.2em 0.5em;
+  white-space: nowrap;
+}
+
+#kfbc-form #kfbc-errors {
+  flex: 1;
+  min-width: 0;
+}
+
 #kfbc-form #kfbc-volumes {
   margin-top: 1em;
 }
@@ -194,7 +207,7 @@ textarea[name="kfbc-template-markdown"] {
 #kfbc-form #kfbc-series-buttons {
   display: flex;
   justify-content: flex-start;
-  background: #f8f9fa;
+  background: var(--primary-very-low);
   border-bottom: 3px solid var(--primary-300);
   margin: 0;
   position: relative;
@@ -222,10 +235,9 @@ textarea[name="kfbc-template-markdown"] {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
   position: relative;
-  flex: 1;
+  flex: none;
   text-align: center;
   border-radius: 0;
-  text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 
@@ -266,7 +278,7 @@ textarea[name="kfbc-template-markdown"] {
 /* Dropdown Navigation Styles */
 #kfbc-form .kfbc-dropdown {
   position: relative;
-  flex: 1;
+  flex: none;
 }
 
 #kfbc-form .kfbc-dropdown-button {
@@ -274,12 +286,15 @@ textarea[name="kfbc-template-markdown"] {
   align-items: center;
   justify-content: center;
   position: relative;
-  width: 100%;
+  width: auto;
+  padding-right: 45px !important;
 }
 
 #kfbc-form .kfbc-dropdown-arrow {
   position: absolute;
-  right: 12px;
+  right: 15px;
+  top: 50%;
+  transform: translateY(-50%);
   font-size: 0.8rem;
   transition: transform 0.3s ease;
   cursor: pointer;
@@ -290,7 +305,7 @@ textarea[name="kfbc-template-markdown"] {
 
 #kfbc-form .kfbc-dropdown-arrow:hover {
   background: rgba(255, 255, 255, 0.3);
-  transform: scale(1.1);
+  transform: translateY(-50%) scale(1.1);
 }
 
 #kfbc-form .kfbc-dropdown-menu {
@@ -317,7 +332,7 @@ textarea[name="kfbc-template-markdown"] {
   text-align: left;
   cursor: pointer;
   transition: all 0.2s ease;
-  border-bottom: 1px solid #f8f9fa;
+  border-bottom: 1px solid var(--primary-very-low);
 }
 
 #kfbc-form .kfbc-dropdown-item:last-child {
@@ -338,8 +353,8 @@ textarea[name="kfbc-template-markdown"] {
 #kfbc-form #kfbc-volume-buttons {
   display: flex;
   align-items: center;
-  background: #f8f9fa;
-  border-top: 1px solid #e9ecef;
+  background: var(--primary-very-low);
+  border-top: 1px solid var(--primary-300);
   padding: 12px 16px;
   gap: 12px;
   flex-wrap: wrap;
@@ -447,7 +462,7 @@ textarea[name="kfbc-template-markdown"] {
   }
 
   #kfbc-form #kfbc-series-buttons button {
-    flex: 1 1 calc(50% - 2px);
+    flex: none;
     font-size: 0.9rem;
     padding: 14px 16px;
   }
@@ -473,13 +488,13 @@ textarea[name="kfbc-template-markdown"] {
 
 @media (max-width: 480px) {
   #kfbc-form #kfbc-series-buttons button {
-    flex: 1 1 100%;
+    flex: none;
     font-size: 0.85rem;
     padding: 12px 14px;
   }
 
   #kfbc-form .kfbc-dropdown {
-    flex: 1 1 100%;
+    flex: none;
   }
 
   #kfbc-form .kfbc-dropdown-menu {
@@ -500,4 +515,38 @@ textarea[name="kfbc-template-markdown"] {
 #kfbc-form #kfbc-volume-buttons button:disabled:hover {
   background: transparent;
   transform: none;
+}
+
+/* Thread Link Emoji Overlay */
+#kfbc-form .kfbc-thread-input-wrapper {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+}
+
+#kfbc-form .kfbc-thread-input-wrapper input {
+  padding-right: 35px; /* Make room for the emoji */
+  width: 100%;
+}
+
+#kfbc-form .kfbc-thread-link-emoji {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.2rem;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+  opacity: 0.7;
+  display: none; /* Hidden by default */
+}
+
+#kfbc-form .kfbc-thread-link-emoji.visible {
+  display: block;
+}
+
+#kfbc-form .kfbc-thread-link-emoji:hover {
+  opacity: 1;
+  transform: translateY(-50%) scale(1.1);
 }
